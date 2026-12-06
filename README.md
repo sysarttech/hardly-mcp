@@ -58,6 +58,18 @@ session the same is `/plugin marketplace add sysarttech/hardly-mcp`, then `/plug
 The plugin brings the server address and a skill that teaches Claude how Hardly works (kilograms, exercise ids, the
 two plan modes, when to ask first).
 
+### Updating
+
+The server at `mcp.hardly.fit` is always the current one — nothing to update there, and tool descriptions come from
+it. The skill and the address are part of the plugin and are updated like any plugin:
+
+```
+claude plugin marketplace update hardly
+claude plugin update hardly@hardly
+```
+
+What changed is in [CHANGELOG.md](CHANGELOG.md); releases are tagged `v<version>`.
+
 ## Any other MCP client
 
 - Address: `https://mcp.hardly.fit/mcp` (streamable HTTP)

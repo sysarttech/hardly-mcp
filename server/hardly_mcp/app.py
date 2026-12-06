@@ -22,7 +22,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from hardly_mcp import shape
+from hardly_mcp import __version__, shape
 
 API = os.getenv("HARDLY_API", "https://api.hardly.fit").rstrip("/")
 HOSTS = [h.strip() for h in os.getenv("MCP_HOSTS", "mcp.hardly.fit").split(",") if h.strip()]
@@ -75,6 +75,7 @@ _auth = dict(token_verifier=Verifier(), auth=AuthSettings(issuer_url=OAUTH_ISSUE
 
 mcp = MCPServer(
     "Hardly",
+    version=__version__,
     **_auth,
     title="Hardly — workout journal and training plans",
     website_url="https://hardly.fit",
@@ -167,7 +168,9 @@ async def whoami(ctx: Context) -> dict:
     me = await call(ctx, "GET", "/api/auth/me")
     access = me.get("access") or {}
     return {"displayName": me.get("displayName"), "showsUnits": me.get("units"), "language": me.get("locale"),
-            "access": access.get("state"), "isTrainer": (access.get("clients") or 0) > 0, "today": Date.today().isoformat()}
+            "access": access.get("state"), "isTrainer": (access.get("clients") or 0) > 0, "today": Date.today().isoformat(),
+            # lets an assistant notice that its copy of the skill is older than the server it talks to
+            "serverVersion": __version__, "updatePlugin": "claude plugin marketplace update hardly && claude plugin update hardly@hardly"}
 
 
 @mcp.tool(title="Search exercises", annotations=READ)
