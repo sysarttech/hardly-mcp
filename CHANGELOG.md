@@ -6,6 +6,12 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.2.5 — 2026-12-06
+
+Changed:
+- The server's own instructions carry the essentials of the skill, for assistants that connect without the plugin
+  (claude.ai, ChatGPT, a bare `claude mcp add`).
+
 ## 0.2.4 — 2026-12-06
 
 Changed:
