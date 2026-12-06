@@ -21,3 +21,17 @@ def test_plugin_skill_and_changelog_carry_the_same_version():
     assert json.loads(manifest.read_text())["version"] == __version__
     assert f"version: {__version__}" in (ROOT / "skills" / "hardly" / "SKILL.md").read_text()
     assert f"## {__version__} " in (ROOT / "CHANGELOG.md").read_text()
+
+
+def test_the_skill_can_be_uploaded_to_claude_ai():
+    """claude.ai takes a skill as a ZIP of its folder; its help article caps `name` at 64 and `description` at 200
+    characters and refuses frontmatter fields it does not know (checked 2026-12-06)."""
+    skill = ROOT / "skills" / "hardly" / "SKILL.md"
+    if not skill.exists():
+        pytest.skip("only the server directory is here (the Docker image)")
+    text = skill.read_text()
+    assert text.startswith("---\n")
+    front = dict(line.split(": ", 1) for line in text.split("---\n")[1].strip().splitlines())
+    assert set(front) <= {"name", "description", "license", "compatibility", "metadata", "allowed-tools"}
+    assert front["name"] == "hardly" == skill.parent.name and len(front["name"]) <= 64
+    assert 40 <= len(front["description"]) <= 200, len(front["description"])

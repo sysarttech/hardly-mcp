@@ -6,6 +6,11 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.3.2 — 2026-12-06
+
+Changed:
+- The skill's description is short enough to be uploaded to claude.ai (200 characters).
+
 ## 0.3.1 — 2026-12-06
 
 Fixed:

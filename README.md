@@ -101,7 +101,17 @@ plans and at asking before it changes something. If your assistant supports skil
   ```
 
   (or simply use the [plugin](#1-the-claude-code-plugin), which brings it).
-- *claude.ai:* download this repository, zip the folder `skills/hardly`, and upload it as a skill in the settings.
+- *claude.ai:* a skill is uploaded as a ZIP that contains the folder itself (`hardly/SKILL.md`, not `SKILL.md` at the
+  top). Make it —
+
+  ```
+  curl -sL https://github.com/sysarttech/hardly-mcp/archive/refs/heads/main.tar.gz \
+    | tar xz --strip-components=2 hardly-mcp-main/skills/hardly && zip -r hardly.zip hardly
+  ```
+
+  — then in claude.ai turn on **Code execution and file creation** in Settings (skills need it), open
+  **Customize → Skills**, press **+**, choose to upload a skill, pick `hardly.zip`, and switch the skill on. The labels
+  are from Anthropic's help pages of December 2026 and may have moved; look for "Skills" under Customize.
 - *An assistant without skills:* paste the text of `SKILL.md` into its custom instructions or the project's
   instructions.
 
