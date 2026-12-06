@@ -175,3 +175,10 @@ def test_every_time_is_written_the_way_the_app_writes_it():
     ended = full_workout(raw, plan_is_foreign=False)["exercises"][0]["sets"][0]["endedAt"]
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", ended), ended          # milliseconds and Z, like startedAt
     assert ended.endswith(".123Z")
+
+
+def test_server_stamps_are_written_like_the_apps_times():
+    got = compact({"sharedAt": "2026-12-01T10:00:00.123456+00:00", "createdAt": "2026-12-01T12:00:00+02:00", "startedAt": "2026-12-01T17:00:00.000Z",
+                   "date": "2026-12-01", "name": "2026-12-01T10:00:00 is not a stamp", "nested": [{"updatedAt": "2026-12-06T08:09:10+00:00"}]})
+    assert got == {"sharedAt": "2026-12-01T10:00:00.123Z", "createdAt": "2026-12-01T10:00:00.000Z", "startedAt": "2026-12-01T17:00:00.000Z",
+                   "date": "2026-12-01", "name": "2026-12-01T10:00:00 is not a stamp", "nested": [{"updatedAt": "2026-12-06T08:09:10.000Z"}]}

@@ -60,8 +60,9 @@ two plan modes, when to ask first).
 
 ### Updating
 
-The server at `mcp.hardly.fit` is always the current one — nothing to update there, and tool descriptions come from
-it. The skill and the address are part of the plugin and are updated like any plugin:
+The server at `mcp.hardly.fit` is always the current one — nothing to update there. Tool descriptions come from it,
+but Claude Code reads them when a session starts: after a server release, restart the session to see new tools and
+parameters. The skill and the address are part of the plugin and are updated like any plugin:
 
 ```
 claude plugin marketplace update hardly

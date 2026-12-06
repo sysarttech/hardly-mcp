@@ -21,12 +21,26 @@ def flag_plan(plan: dict) -> dict:
 
 
 
+STAMP = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|[+-]\d\d:\d\d)")
+
+
+def stamp(text: str) -> str:
+    """One way to write a moment: UTC, milliseconds, Z — whether the app wrote it or the server did."""
+    try:
+        return datetime.fromisoformat(text.replace("Z", "+00:00")).astimezone(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+    except ValueError:
+        return text
+
+
 def compact(value):
-    """Drop what says nothing — fields that are null or an empty string — at every depth. Zero, false and empty lists stay."""
+    """Tidy an answer at every depth: drop what says nothing (null, empty string; zero, false and empty lists stay)
+    and write every moment the same way."""
     if isinstance(value, dict):
         return {k: compact(v) for k, v in value.items() if v is not None and v != ""}
     if isinstance(value, list):
         return [compact(v) for v in value]
+    if isinstance(value, str) and STAMP.fullmatch(value):
+        return stamp(value)
     return value
 
 

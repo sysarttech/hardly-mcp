@@ -4,6 +4,14 @@ The server, the skill and the Claude Code plugin share one version (`server/hard
 `.claude-plugin/plugin.json`, `skills/hardly/SKILL.md`). Every release is tagged `v<version>`.
 The first number changes when a tool's answer changes shape in a way an assistant has to know about.
 
+## 0.2.2 — 2026-12-06
+
+Fixed:
+- Every moment is written the same way (UTC, milliseconds, `Z`), also the ones stamped by the server such as
+  `sharedAt` and `createdAt`.
+- The skill no longer says that tool descriptions are always current: an assistant keeps the tool list it read when
+  the session started.
+
 ## 0.2.1 — 2026-12-06
 
 Fixed:
