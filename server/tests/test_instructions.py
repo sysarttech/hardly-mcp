@@ -23,3 +23,11 @@ def test_every_tool_description_is_short_enough_to_survive_any_client():
     for t in tools:
         assert 40 <= len(t.description or "") <= 1000, (t.name, len(t.description or ""))
         assert len(t.name) <= 64
+
+
+def test_the_plan_parameter_says_what_validation_asks_for():
+    """A tester's first create_plan failed: the description showed the weight fields as optional, the server needs one."""
+    text = app.PLAN_ROUNDS
+    assert "weight plan: every exercise needs exactly one of percentOf1rm" in text and "RIR plan: reserve" in text and "refused" in text
+    assert "?: " not in text.split("weight plan:")[1].split("RIR plan:")[0]          # nothing in that clause reads as optional
+    assert len(text) <= 1000

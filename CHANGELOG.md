@@ -6,6 +6,12 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.3.1 — 2026-12-06
+
+Fixed:
+- `create_plan` / `update_plan`: the description of `rounds` says what each mode requires of an exercise (it showed the
+  weight fields as optional), and a refusal names the exercise and the day.
+
 ## 0.3.0 — 2026-12-06
 
 Changed (answers look different):
