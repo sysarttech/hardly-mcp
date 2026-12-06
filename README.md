@@ -12,78 +12,201 @@ app for strength training; with this server an assistant such as Claude can
 It **cannot** delete workouts, plans or sessions, change your account, e-mail, password or subscription, start or stop
 a plan, touch a running, published or trainer-given plan, or run a live workout. Those stay in the app.
 
-Two things it can do replace what was there: changing one of your private plans, and (for trainers) rewriting the
-trainer's note on a client's workout. For a plan Hardly keeps the earlier version (the last five changes, 90 days) and
-you can put it back in the app, on the plan's sheet; a rewritten note is gone. A good assistant asks first; the skill
-here tells it to.
+**Contents:** [Connect](#connect) · [What you allow](#what-you-allow) · [Things to ask](#things-to-ask) ·
+[Tools](#tools) · [How answers look](#how-answers-look) · [When something does not work](#when-something-does-not-work) ·
+[Updating](#updating) · [Risks](#know-the-risks)
 
-## How access works
+## Connect
 
-You create a **key** in the Hardly app — *Profile → AI assistant access* — and choose what it may do:
+The server is at **`https://mcp.hardly.fit/mcp`** (streamable HTTP). There are two ways in; both end with the same
+rights and the same list in the app, *Profile → AI assistant access*, where you can remove either at any time.
 
-| Right | Allows |
-|---|---|
-| Read | your workouts, plans, progress, the exercise catalogue |
-| Log workouts | write down a workout (today or up to 14 days back), save sessions |
-| Build plans | create and edit your own plans |
-| Publish plans | share a plan with the community or take it back (2 a day, 7 a week) |
-| Work with clients | trainers only: clients, their workouts, give a plan, write a note |
+| | Sign in from the assistant | A key from the app |
+|---|---|---|
+| You copy anything? | no | a key, once |
+| Works in | assistants that sign in to MCP servers (tried: claude.ai, Claude Code) | anything that can send a header; the Claude Code plugin |
+| Lasts | until you remove it | 30, 90 or 365 days |
 
-The key is shown once, is valid for 30, 90 or 365 days, and can be removed in the same place at any time. Workouts and
-plans the assistant writes are marked in the app as written by your AI assistant. Setting a new password removes all
-keys. Treat the key like a password: whoever has it can do what you allowed.
+You need a version of the Hardly app that has **AI assistant access** in the profile. If it is missing, update the app.
 
-Hardly tells you by e-mail when a key is created, and by e-mail and a notice in the app when an assistant publishes a
-plan.
+### A. Sign in from the assistant
 
-**Know the risk before you switch on "Publish plans" or "Work with clients".** An assistant reads text that other
-people wrote — community plan descriptions, a trainer's notes, clients' names. Such text can try to give the assistant
-instructions. Hardly limits what a key can do (nothing can be deleted, at most 200 changes a day, 2 published plans a
-day), and the server marks other people's text for the assistant, but it cannot guarantee how an assistant behaves.
-With "Publish plans" on, a misled assistant could publish something from your account under your name.
+1. **Add the server in the assistant.**
+   - *claude.ai:* Settings → Connectors → Add custom connector → paste `https://mcp.hardly.fit/mcp` → Connect.
+   - *Claude Code:* `claude mcp add --transport http hardly https://mcp.hardly.fit/mcp`, then in a session `/mcp` →
+     `hardly` → Authenticate.
+   - *Other assistants:* add a remote MCP server with that address and choose to sign in. Not tried by us yet.
+2. **A page on hardly.fit opens.** It says who wants to connect and where you return afterwards, and shows a QR code
+   with an eight-character code. Nobody signs in on that page — you approve in the app, where you already are signed in.
+3. **Open the Hardly app → Profile → AI assistant access → Approve a connection** and scan the QR code or type the
+   code. Or type your account's e-mail on the page and open the app: a card on Home leads to the same screen.
+4. **Check what the app shows** — who is connecting, where the request came from — and choose the rights
+   ([below](#what-you-allow)). Approve only what you started yourself, just now.
+5. **The app shows a six-digit number. Type it into the page.** The page sends you back to the assistant, connected.
 
-The assistant you connect sees the data you allow and handles it under its own terms — see Hardly's
-[privacy policy](https://hardly.fit/privacy).
+A request lives five minutes and the number has three tries; if it runs out, start again in the assistant. You get an
+e-mail whenever an assistant is connected. An assistant we do not know by its address is shown with a warning — it
+may still be fine, but look twice at where it returns to.
 
-## Claude Code
+### B. A key from the app
+
+1. In the app: **Profile → AI assistant access**. Under *Connect an assistant* give the key a name, choose the rights
+   and how long it is valid, and tap **Create key**.
+2. The key (`hf_…`) is shown **once**. Copy it. You get an e-mail that a key was created.
+3. Give it to the assistant as a header: `Authorization: Bearer hf_…`
+
+   - *Claude Code, by hand:* `claude mcp add --transport http hardly https://mcp.hardly.fit/mcp --header "Authorization: Bearer hf_…"`
+   - *Claude Code, as a plugin (also brings the skill):* see below.
+
+Treat the key like a password: whoever has it can do what you allowed. Setting a new password removes every key and
+every connection.
+
+### The Claude Code plugin
+
+The plugin adds the server **and a skill** — a longer briefing that teaches Claude how Hardly works (the two plan
+modes, when to ask first, how to read little). It signs in with a key:
 
 ```
 claude plugin marketplace add sysarttech/hardly-mcp
 claude plugin install hardly@hardly
 ```
 
-Claude Code asks for your Hardly key when the plugin is installed and keeps it in its secure storage. Inside a
-session the same is `/plugin marketplace add sysarttech/hardly-mcp`, then `/plugin` → Hardly → Install.
+Claude Code asks for the key at installation and keeps it in its secure storage. Inside a session the same is
+`/plugin marketplace add sysarttech/hardly-mcp`, then `/plugin` → Hardly → Install.
 
-The plugin brings the server address and a skill that teaches Claude how Hardly works (kilograms, exercise ids, the
-two plan modes, when to ask first).
+Without the plugin an assistant still gets the essentials: the server sends a short briefing of its own when it
+connects, and every tool describes itself.
 
-### Updating
+## What you allow
+
+| Right | Allows | On by default |
+|---|---|---|
+| Read | your workouts, plans, progress, saved sessions, the exercise catalogue | yes |
+| Log workouts | write down a workout that happened today or up to 14 days back; save a session | yes |
+| Build plans | create your own plans and change the private ones that are not running | yes |
+| Publish plans | share a plan with the community under your name, or take it back (2 a day, 7 a week) | **no** |
+| Work with clients | trainers only: see clients and their workouts, give a plan, write a note on a workout | **no** |
+
+Whatever an assistant writes is marked in the app as written by your AI assistant. When it changes one of your plans,
+Hardly keeps the earlier version (the last five changes, 90 days) and you can put it back on the plan's sheet. When it
+publishes a plan you get a notice in the app and an e-mail. A trainer's note it rewrites is gone — the one thing here
+that cannot be brought back.
+
+There are limits per account on how much an assistant may do in a minute and in a day; when it reaches one, it is told
+so and can tell you.
+
+## Things to ask
+
+- "How did my bench press go over the last two months?"
+- "What does my plan have for today? What did I miss this week?"
+- "I did squats 3×5 at 100 kg and Romanian deadlifts 3×8 at 80 this morning — log it."
+- "Build me a four-day upper/lower plan for eight weeks, by percentages of my maxes. Show it to me before you save it."
+- "In my plan, swap the barbell row for a chest-supported row and add a set to every pull day."
+- "Which of my plans are published?"
+- For trainers: "Which of my clients missed a workout this week?" · "Give Martin my hypertrophy plan from Monday."
+
+The assistant starts nothing in the app for you: a plan it creates waits in *Plan → My plans* and you start it there.
+
+## Tools
+
+**Reading**
+
+| Tool | What it returns |
+|---|---|
+| `whoami` | your name, the units you like to see, whether you are a trainer, today's date, the server's version |
+| `search_exercises` | exercises from the catalogue by name; the `id` every other tool needs |
+| `list_workouts` | summaries, newest first; narrow with `since`, `until`, `exercise_id`, `limit` |
+| `get_workout` | one workout with every set: weight, reps, what was planned, rests, notes |
+| `exercise_progress` | heaviest weight for 1/2/3/5/8/10/12 reps and the estimated one-rep max per training day |
+| `list_plans` | `mine` or `browse` (catalogue and community); summaries with `running` and `shared` |
+| `get_plan` | the prescription; `round_number` for one round, `calendar` for the dates of a running plan |
+| `today` | what the running plan has for a day, what was missed before it, the next date |
+| `list_saved_sessions` | named line-ups of exercises for workouts without a plan |
+
+**Writing**
+
+| Tool | What it does |
+|---|---|
+| `log_workout` | records a workout that already happened (today or up to 14 days back) |
+| `create_plan` | saves a new plan; it does not start it |
+| `update_plan` | replaces the content of a private plan that is not running |
+| `share_plan` / `unshare_plan` | publishes a plan under your name / takes it back |
+| `save_session` | saves a named line-up of exercises |
+
+**Trainers**
+
+| Tool | What it does |
+|---|---|
+| `list_clients` | your clients with this week's workouts and misses |
+| `get_client` | one client's plans and recent workouts |
+| `assign_plan` | gives a client their own copy of one of your plans or a catalogue plan, with a start date |
+| `note_on_client_workout` | writes your note on a client's workout (replaces an earlier one) |
+
+### A plan, as the tools see it
+
+A plan is a list of **rounds**; a round is a list of **days** (usually seven, at most fourteen); a day is a workout or
+`rest: true`. A plan has one mode throughout:
+
+- **`weight`** — every exercise needs exactly one of `percentOf1rm` (the app asks for your maxes when you start the
+  plan) or `weightKg`. Write exact reps; a range such as `"6-8"` is kept as written, but the workout runs with the
+  lower number.
+- **`rir`** — reps in reserve: every exercise has `reserve` (0–4 reps left in the tank) and no weight; the app suggests
+  the weights and adjusts them. Reps may be a range such as `"8-12"`.
+
+## How answers look
+
+- Weights are **kilograms**, dates `YYYY-MM-DD`, moments UTC like `2026-12-06T16:53:00.951Z` — whatever units you see in
+  the app. The assistant converts when it talks to you.
+- A list comes as an object with a named key: `workouts`, `plans`, `exercises`, `sessions`, `clients`.
+- A field that is not set is left out. A missing field means "nothing there", not an error.
+- In a workout summary `workingSets` are the sets that count (completed, not a warm-up, not failed), `otherSets` the
+  rest; `volumeKg` and `topSet` are of the working sets.
+- `textFromOtherPeople` marks an answer that holds text you did not write — someone else's plan, a copy of a catalogue
+  or community plan, a plan from your trainer, a client's name. It is there so the assistant treats that text as data.
+
+## When something does not work
+
+| What you see | What it means |
+|---|---|
+| The assistant asks you to sign in again and again | The connection was removed, a new password was set, or the app approval never finished. Connect again. |
+| "The key is missing, expired or was removed" | The key is wrong, ran out, or was removed in the app. Make a new one. |
+| "This key was not given the right for that" | The right is off. Remove the key or connection and make a new one with the right on. |
+| No "Approve a connection" in the app | The app is too old. Update it. |
+| The page says the request expired | Five minutes passed. Start again in the assistant. |
+| "That is not the number" | Three tries, then start again. The number is the one the app shows after you approve. |
+| An exercise is refused | Its id is not in the catalogue. The assistant should look it up with `search_exercises`. |
+| A workout is refused for its date | Only today and the last 14 days can be logged. |
+| A plan cannot be changed | It is running, published or from your trainer. Change it in the app, or let the assistant make a new one. |
+| New parameters or tools do not show up | The assistant read the tool list when the session started. Restart the session. |
+| "Too many…" / a daily limit | Wait; the limit is per account, not per assistant. |
+
+## Updating
 
 The server at `mcp.hardly.fit` is always the current one — nothing to update there. Tool descriptions come from it,
-but Claude Code reads them when a session starts: after a server release, restart the session to see new tools and
-parameters. The skill and the address are part of the plugin and are updated like any plugin:
+but an assistant reads them when a session starts: after a server release, restart the session to see new tools and
+parameters. The skill is part of the plugin and is updated like any plugin:
 
 ```
 claude plugin marketplace update hardly
 claude plugin update hardly@hardly
 ```
 
-What changed is in [CHANGELOG.md](CHANGELOG.md); releases are tagged `v<version>`.
+`whoami` returns the server's version, so an assistant with an older skill can notice. What changed is in
+[CHANGELOG.md](CHANGELOG.md); releases are tagged `v<version>`.
 
-## Any other MCP client
+## Know the risks
 
-- Address: `https://mcp.hardly.fit/mcp` (streamable HTTP)
-- Header: `Authorization: Bearer hf_…`
+An assistant reads text that other people wrote — community plan descriptions, a trainer's notes, clients' names. Such
+text can try to give the assistant instructions. Hardly limits what an assistant can do (nothing can be deleted, a
+daily cap on changes, two published plans a day) and marks other people's text for it, but it cannot guarantee how an
+assistant behaves. **With "Publish plans" on, a misled assistant could publish something from your account under your
+name; with "Work with clients" on, it could write to a client.** Leave both off unless you need them.
 
-## Tools
+Approve a connection only when you started it yourself a moment ago. Nobody from Hardly will ever ask you for the
+number the app shows.
 
-Reading: `whoami`, `search_exercises`, `list_workouts`, `get_workout`, `exercise_progress`, `list_plans`, `get_plan`,
-`today`, `list_saved_sessions`.
-Writing: `log_workout`, `create_plan`, `update_plan`, `share_plan`, `unshare_plan`, `save_session`.
-Trainers: `list_clients`, `get_client`, `assign_plan`, `note_on_client_workout`.
-
-Weights are always kilograms, dates `YYYY-MM-DD`.
+The assistant you connect sees the data you allow and handles it under its own terms — see Hardly's
+[privacy policy](https://hardly.fit/privacy).
 
 ## What is in this repository
 
