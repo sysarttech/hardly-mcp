@@ -5,7 +5,7 @@ description: Work with the user's Hardly (hardly.fit) strength-training account 
 
 # Hardly
 
-Skill version: 0.2.5. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
+Skill version: 0.3.0. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
 that the Hardly plugin has an update (`updatePlugin` in the same answer holds the commands) and carry on. The server
 itself is always current, but an assistant may hold an older list of its tools: Claude Code reads the tool list when
 a session starts and keeps it until the session is restarted. So after an update the user restarts the session; until
@@ -41,8 +41,8 @@ MCP server. They act as the user, with a key the user created in the app and lim
 ## Reading
 
 - `whoami` first in a new conversation: name, preferred units, whether they are a trainer, today's date.
-- `list_workouts` gives summaries (newest first); `get_workout` gives every set. A set is counted only when it was
-  completed, was not a warm-up and did not fail.
+- `list_workouts` gives summaries (newest first): `workingSets` are the sets that count (completed, not a warm-up,
+  not failed), `otherSets` the rest; volume and `topSet` are of the working sets. `get_workout` gives every set.
 - `exercise_progress` answers "how am I doing in X": heaviest weight for 1/2/3/5/8/10/12 reps and the estimated
   one-rep max over time. The estimate is a formula, not a tested max — say "estimated".
 - `today` tells what the running plan has for a day. Pass the user's local date if you know it.

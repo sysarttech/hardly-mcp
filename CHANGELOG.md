@@ -6,6 +6,12 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.3.0 — 2026-12-06
+
+Changed (answers look different):
+- A workout summary names its counts: `workingSets` instead of `sets`, `otherSets` for warm-ups, failed and unfinished
+  sets, and `topSet` as `{weightKg, reps}` instead of a pair — so a summary and the full workout do not seem to disagree.
+
 ## 0.2.5 — 2026-12-06
 
 Changed:
