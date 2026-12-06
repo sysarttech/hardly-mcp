@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "hardly": {
+      "type": "http",
+      "url": "https://mcp.hardly.fit/mcp",
+      "headers": {
+        "Authorization": "Bearer ${user_config.hardly_key}"
+      }
+    }
+  }
+}

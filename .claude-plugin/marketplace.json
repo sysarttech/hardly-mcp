@@ -1,0 +1,15 @@
+{
+  "name": "hardly",
+  "description": "Hardly workout journal: a skill and an MCP server for your strength-training data",
+  "owner": {
+    "name": "Hardly",
+    "url": "https://hardly.fit"
+  },
+  "plugins": [
+    {
+      "name": "hardly",
+      "source": "./",
+      "description": "Hardly (hardly.fit): read your strength training, log workouts and build training plans from Claude."
+    }
+  ]
+}
