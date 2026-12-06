@@ -1,5 +1,7 @@
 from datetime import date
 
+import re
+
 import pytest
 
 from hardly_mcp.shape import ID, BadInput, flag_plan, exercise_progress, logged_workout, plan_document, plan_summary, todays_session, workout_summary
@@ -157,3 +159,19 @@ def test_today_flags_other_peoples_text_only_when_the_plan_has_some():
     assert "textFromOtherPeople" not in todays_session([own], "2026-12-06")
     assert "textFromOtherPeople" in todays_session([{**own, "sourceTemplateId": "tpl-x"}], "2026-12-06")
     assert "textFromOtherPeople" in todays_session([{**own, "trainerId": "u-t"}], "2026-12-06")
+
+
+def test_today_leaves_out_empty_fields_like_the_other_tools():
+    plan = {"id": "p", "name": "Mine", "isMine": True, "isActive": True, "schedule": {"sessions": [{"date": "2026-12-06", "dayRef": 0, "outcome": None}]},
+            "weeks": [{"days": [{"name": "A", "exercises": [{"exerciseId": "ex-squat", "targetSets": 3, "targetReps": "5", "warmups": None, "targetWeight": None, "tempoSeconds": None, "notes": None}]}]}]}
+    out = todays_session([plan], "2026-12-06")
+    assert out["session"]["exercises"] == [{"exerciseId": "ex-squat", "targetSets": 3, "targetReps": "5"}]
+    assert "null" not in __import__("json").dumps(out) and out["session"]["outcome"] == "open"
+
+
+def test_every_time_is_written_the_way_the_app_writes_it():
+    raw = {"id": "w", "date": "2026-12-01", "startedAt": "2026-12-01T17:00:00.000Z",
+           "exercises": [{"exerciseId": "ex-squat", "sets": [{"setNumber": 1, "reps": 5, "weight": 100, "completed": True, "endedAt": 1796144400123.0}]}]}
+    ended = full_workout(raw, plan_is_foreign=False)["exercises"][0]["sets"][0]["endedAt"]
+    assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z", ended), ended          # milliseconds and Z, like startedAt
+    assert ended.endswith(".123Z")

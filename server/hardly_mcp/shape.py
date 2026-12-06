@@ -32,7 +32,8 @@ def compact(value):
 
 def _iso(ms) -> str | None:
     try:
-        return datetime.fromtimestamp(float(ms) / 1000, tz=timezone.utc).isoformat()
+        # the same form the app writes its other times in: milliseconds and Z
+        return datetime.fromtimestamp(float(ms) / 1000, tz=timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     except (TypeError, ValueError, OverflowError, OSError):
         return None
 
@@ -142,9 +143,9 @@ def todays_session(plans: list[dict], today: str) -> dict:
     out: dict = {**foreign, "plan": {"id": plan.get("id"), "name": plan.get("name"), "mode": plan.get("runMode") or plan.get("intendedMode") or "weight"},
                  "today": today, "missedBefore": overdue, "nextDate": nxt}
     if not session:
-        return {**out, "session": None, "message": "Rest day — nothing is planned for today."}
+        return compact({**out, "session": None, "message": "Rest day — nothing is planned for today."}) | {"session": None}
     day = days[session["dayRef"]] if 0 <= session.get("dayRef", -1) < len(days) else None
-    return {**out, "session": {"outcome": session.get("outcome") or "open", "name": day and day.get("name"), "exercises": (day or {}).get("exercises") or []}}
+    return compact({**out, "session": {"outcome": session.get("outcome") or "open", "name": day and day.get("name"), "exercises": (day or {}).get("exercises") or []}})
 
 
 # --- writing -------------------------------------------------------------------------------------------------------

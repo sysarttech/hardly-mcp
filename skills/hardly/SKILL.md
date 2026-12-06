@@ -5,6 +5,10 @@ description: Work with the user's Hardly (hardly.fit) strength-training account 
 
 # Hardly
 
+Skill version: 0.2.1. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
+that the Hardly plugin has an update (`updatePlugin` in the same answer holds the commands) and carry on — tool
+descriptions always come from the server and are current, only this text may be older.
+
 Hardly is a workout journal and training-plan app for strength training. The tools named below come from the Hardly
 MCP server. They act as the user, with a key the user created in the app and limited to what they allowed.
 

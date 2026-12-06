@@ -22,7 +22,7 @@ from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from hardly_mcp import shape
+from hardly_mcp import __version__, shape
 
 API = os.getenv("HARDLY_API", "https://api.hardly.fit").rstrip("/")
 HOSTS = [h.strip() for h in os.getenv("MCP_HOSTS", "mcp.hardly.fit").split(",") if h.strip()]
@@ -75,6 +75,7 @@ _auth = dict(token_verifier=Verifier(), auth=AuthSettings(issuer_url=OAUTH_ISSUE
 
 mcp = MCPServer(
     "Hardly",
+    version=__version__,
     **_auth,
     title="Hardly — workout journal and training plans",
     website_url="https://hardly.fit",
@@ -167,7 +168,9 @@ async def whoami(ctx: Context) -> dict:
     me = await call(ctx, "GET", "/api/auth/me")
     access = me.get("access") or {}
     return {"displayName": me.get("displayName"), "showsUnits": me.get("units"), "language": me.get("locale"),
-            "access": access.get("state"), "isTrainer": (access.get("clients") or 0) > 0, "today": Date.today().isoformat()}
+            "access": access.get("state"), "isTrainer": (access.get("clients") or 0) > 0, "today": Date.today().isoformat(),
+            # lets an assistant notice that its copy of the skill is older than the server it talks to
+            "serverVersion": __version__, "updatePlugin": "claude plugin marketplace update hardly && claude plugin update hardly@hardly"}
 
 
 @mcp.tool(title="Search exercises", annotations=READ)
@@ -353,7 +356,7 @@ async def save_session(ctx: Context, name: Annotated[str, Field(min_length=1, ma
 async def list_clients(ctx: Context, day: Annotated[str | None, Field(description="The trainer's local date, YYYY-MM-DD")] = None) -> Any:
     """For trainers: the clients paired with this account, each with this week's done / planned workouts and recent misses."""
     data = await call(ctx, "GET", "/api/trainer/clients", params={"today": day or Date.today().isoformat()})
-    return {"clients": data, "textFromOtherPeople": shape.NOTE_OTHERS}       # mená klientov píšu klienti
+    return {"clients": shape.compact(data), "textFromOtherPeople": shape.NOTE_OTHERS}       # mená klientov píšu klienti
 
 
 @mcp.tool(title="A client's training", annotations=READ)
@@ -361,7 +364,7 @@ async def get_client(ctx: Context, client_id: Id, workouts: Annotated[int, Field
     """For trainers: one client's plans (as summaries) and recent workouts (as summaries). Read only."""
     data = await call(ctx, "GET", f"/api/trainer/clients/{seg(client_id)}")
     rows = sorted(data.get("workouts") or [], key=lambda w: w.get("date") or "", reverse=True)
-    return {**{k: v for k, v in data.items() if k not in ("workouts", "plans")}, "plans": [shape.plan_summary({**p, "isMine": True}) for p in data.get("plans") or []],
+    return {**shape.compact({k: v for k, v in data.items() if k not in ("workouts", "plans")}), "plans": [shape.plan_summary({**p, "isMine": True}) for p in data.get("plans") or []],
             "workouts": [shape.workout_summary(w) for w in rows[:workouts]], "textFromOtherPeople": shape.NOTE_OTHERS}
 
 

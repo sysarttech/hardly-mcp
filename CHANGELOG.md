@@ -1,0 +1,33 @@
+# Changelog
+
+The server, the skill and the Claude Code plugin share one version (`server/hardly_mcp/__init__.py`,
+`.claude-plugin/plugin.json`, `skills/hardly/SKILL.md`). Every release is tagged `v<version>`.
+The first number changes when a tool's answer changes shape in a way an assistant has to know about.
+
+## 0.2.1 — 2026-12-06
+
+Fixed:
+- `today` leaves out empty fields like `get_plan` and `get_workout` do; so do `get_client` and `list_clients`.
+- The end of a set is written like every other time: milliseconds and `Z`.
+
+## 0.2.0 — 2026-12-06
+
+Changed (answers look different):
+- Every list is an object with a named key: `workouts`, `exercises`, `sessions` (as `plans` and `clients` already were).
+- `get_workout` and `get_plan` leave out empty fields; every time is an ISO string; `mode` is always stated.
+- `get_plan` no longer returns the calendar of a running plan unless asked (`calendar`), and can return one round
+  (`round_number`).
+- `textFromOtherPeople` appears only where the text was not written by the user.
+
+Added:
+- `list_workouts` takes `until` and `exercise_id`; `exercise_progress` takes `since`.
+- `list_plans` says which of the user's plans are published (`shared`).
+- `whoami` returns `serverVersion`.
+- Optional OAuth: with it switched on the server answers 401 without a live token.
+
+Fixed:
+- A rep range in a plan by weight is accepted (such plans exist and could not be changed).
+
+## 0.1.0 — 2026-12-06
+
+First version: 19 tools, the skill, the plugin.
