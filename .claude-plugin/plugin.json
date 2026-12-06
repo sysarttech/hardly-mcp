@@ -1,6 +1,6 @@
 {
   "name": "hardly",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Hardly (hardly.fit): read your strength training, log workouts and build training plans from Claude — with a key that can do only what you allow.",
   "author": {
     "name": "Hardly",
@@ -14,15 +14,6 @@
     "training-plan",
     "mcp"
   ],
-  "userConfig": {
-    "hardly_key": {
-      "type": "string",
-      "title": "Hardly key",
-      "description": "Create one in the Hardly app: Profile → AI assistant access. It starts with hf_.",
-      "sensitive": true,
-      "required": true
-    }
-  },
   "license": "MIT",
   "repository": "https://github.com/sysarttech/hardly-mcp"
 }

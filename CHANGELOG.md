@@ -6,6 +6,13 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.4.0 — 2026-12-06
+
+Changed:
+- The plugin no longer asks for a key: the assistant signs in through the browser and you approve the connection in
+  the Hardly app. The same plugin works in Claude Code and in claude.ai. A key made in the app still works for a server
+  added by hand.
+
 ## 0.3.2 — 2026-12-06
 
 Changed:
