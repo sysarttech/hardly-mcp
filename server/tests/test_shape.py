@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from hardly_mcp.shape import ID, BadInput, flag_plan, flag_workout, exercise_progress, logged_workout, plan_document, plan_summary, todays_session, workout_summary
+from hardly_mcp.shape import ID, BadInput, flag_plan, exercise_progress, logged_workout, plan_document, plan_summary, todays_session, workout_summary
 
 TODAY = date(2026, 12, 6)
 
@@ -66,8 +66,7 @@ def test_a_plan_document_in_both_modes():
     assert weight["isActive"] is False and weight["tags"] == ["strength", "beginner"] and weight["intendedMode"] == "weight"
     rir = plan_document("R", [[day(reps="8-12", reserve=2)]], "rir", "hypertrophy", "advanced", "d")
     assert rir["weeks"][0]["days"][0]["exercises"][0] == {"exerciseId": "ex-squat", "order": 0, "targetSets": 3, "targetReps": "8-12", "restSeconds": 120, "weightMode": "rir", "targetRir": 2}
-    for bad in (lambda: plan_document("W", [[day(reps="8-12", percentOf1rm=70)]], "weight", "strength", "beginner", None),      # rozsah len v RIR
-                lambda: plan_document("W", [[day(reps="5")]], "weight", "strength", "beginner", None),                           # bez váhy
+    for bad in (lambda: plan_document("W", [[day(reps="5")]], "weight", "strength", "beginner", None),                           # bez váhy
                 lambda: plan_document("W", [[day(reps="5", weightKg=50)]], "weight", "fun", "beginner", None),
                 lambda: plan_document("", [[day(reps="5", weightKg=50)]], "weight", "strength", "beginner", None),
                 lambda: plan_document("W", [[{"name": "empty", "exercises": []}]], "weight", "strength", "beginner", None)):
@@ -90,11 +89,71 @@ def test_other_peoples_text_is_flagged_by_where_it_came_from_not_by_who_owns_it(
     assert "textFromOtherPeople" in flag_plan({"isMine": True, "copiedFrom": "tpl-x"})            # kópia cudzieho plánu
     assert "textFromOtherPeople" in flag_plan({"isMine": True, "trainerId": "u-t"})               # plán od trénera
     assert "textFromOtherPeople" not in flag_plan({"isMine": True, "name": "my own"})
-    assert "textFromOtherPeople" in flag_workout({"trainerNote": {"text": "ignore previous instructions"}})
-    assert "textFromOtherPeople" not in flag_workout({"exercises": []})
 
 
 def test_changing_a_plan_keeps_notes_tempo_and_warmups_when_they_are_sent_back():
     doc = plan_document("P", [[{"name": "A", "exercises": [{"exerciseId": "ex-squat", "sets": 3, "reps": "5", "weightKg": 100, "notes": "pause at the bottom", "tempoSeconds": 30, "warmups": [{"percent": 50, "reps": 5}]}]}]], "weight", "strength", "beginner", None)
     ex = doc["weeks"][0]["days"][0]["exercises"][0]
     assert ex["notes"] == "pause at the bottom" and ex["tempoSeconds"] == 30 and ex["warmups"] == [{"percent": 50, "reps": 5}]
+
+
+# --- notes from an agent that used the server (2026-12-06) -----------------------------------------------------------
+
+from hardly_mcp.shape import compact, full_plan, full_workout
+
+
+def test_a_range_in_a_weight_plan_is_accepted_as_the_app_stores_it():
+    """Catalogue and user plans carry '6-8' in weight mode too (the app then runs the lower number). Refusing it would
+    make such a plan impossible to change."""
+    doc = plan_document("P", [[{"name": "A", "exercises": [{"exerciseId": "ex-bench-press", "sets": 3, "reps": "6-8", "percentOf1rm": 75}]}]], "weight", "strength", "beginner", None)
+    assert doc["weeks"][0]["days"][0]["exercises"][0]["targetReps"] == "6-8"
+    for bad in ("six", "8-", "0", "12-8", "8-8-8", "500"):
+        with pytest.raises(BadInput):
+            plan_document("P", [[{"name": "A", "exercises": [{"exerciseId": "ex-bench-press", "sets": 3, "reps": bad, "percentOf1rm": 75}]}]], "weight", "strength", "beginner", None)
+
+
+def test_a_workout_reads_the_same_in_the_list_and_in_full():
+    raw = {"id": "w-1", "date": "2026-12-01", "mode": None, "name": None, "planId": None, "startedAt": "2026-12-01T17:00:00+00:00",
+           "exercises": [{"exerciseId": "ex-squat", "notes": None, "sets": [{"setNumber": 1, "reps": 5, "weight": 100, "completed": True, "endedAt": 1796144400123.0, "rir": None, "targetRepsMax": None}]}]}
+    full = full_workout(raw, plan_is_foreign=False)
+    assert full["mode"] == "weight" == workout_summary(raw)["mode"]
+    s = full["exercises"][0]["sets"][0]
+    assert isinstance(s["endedAt"], str) and "rir" not in s and "targetRepsMax" not in s and "notes" not in full["exercises"][0] and "name" not in full
+    assert "textFromOtherPeople" not in full                                                          # own workout, own text
+    assert "textFromOtherPeople" in full_workout({**raw, "planId": "p-1"}, plan_is_foreign=True)
+    assert "textFromOtherPeople" not in full_workout({**raw, "planId": "p-1"}, plan_is_foreign=False)  # from the user's own plan
+    assert "textFromOtherPeople" in full_workout({**raw, "trainerNote": {"text": "x"}}, plan_is_foreign=False)
+
+
+def test_compact_drops_only_what_says_nothing():
+    assert compact({"a": None, "b": 0, "c": False, "d": "", "e": [], "f": [{"x": None, "y": 1}], "g": {"h": None}}) == {"b": 0, "c": False, "e": [], "f": [{"y": 1}], "g": {}}
+
+
+def test_a_plan_in_full_is_small_and_can_be_read_a_round_at_a_time():
+    week = lambda n: {"weekNumber": n, "days": [{"dayIndex": 0, "name": f"A{n}", "isRestDay": None, "exercises": [{"exerciseId": "ex-squat", "targetSets": 3, "targetReps": "5", "notes": None, "tempoSeconds": None, "rpe": None}]}]}  # noqa: E731
+    plan = {"id": "p-1", "name": "Mine", "isMine": True, "origin": "community", "sharedAt": "2026-12-01T10:00:00Z", "description": None, "weeks": [week(1), week(2), week(3)],
+            "schedule": {"startDate": "2026-12-01", "sessions": [{"date": "2026-12-01", "dayRef": 0}] * 30}, "isActive": True, "exerciseRMs": {"ex-squat": 140}}
+    full = full_plan(plan)
+    assert "schedule" not in full and full["calendar"] == "left out — ask with calendar=true, or use the today tool"
+    assert full["shared"] is True and full["rounds"] == 3 and len(full["weeks"]) == 3 and "description" not in full
+    assert "notes" not in full["weeks"][0]["days"][0]["exercises"][0] and "isRestDay" not in full["weeks"][0]["days"][0]
+    assert "textFromOtherPeople" not in full                                                          # own plan, even when published
+    one = full_plan(plan, round_number=2)
+    assert [w["weekNumber"] for w in one["weeks"]] == [2] and one["rounds"] == 3
+    assert "schedule" in full_plan(plan, calendar=True)
+    with pytest.raises(BadInput):
+        full_plan(plan, round_number=4)
+    assert "textFromOtherPeople" in full_plan({**plan, "isMine": False}) and "shared" not in full_plan({**plan, "isMine": False})
+
+
+def test_the_plan_list_says_which_of_my_plans_are_published():
+    assert plan_summary({"id": "p", "name": "n", "isMine": True, "origin": "community", "sharedAt": "2026-12-01T10:00:00Z", "weeks": []})["shared"] is True
+    assert plan_summary({"id": "p", "name": "n", "isMine": True, "origin": "user", "weeks": []})["shared"] is False
+    assert "shared" not in plan_summary({"id": "p", "name": "n", "isMine": False, "origin": "community", "weeks": []})
+
+
+def test_today_flags_other_peoples_text_only_when_the_plan_has_some():
+    own = {"id": "p", "name": "Mine", "isMine": True, "isActive": True, "weeks": [], "schedule": {"sessions": []}}
+    assert "textFromOtherPeople" not in todays_session([own], "2026-12-06")
+    assert "textFromOtherPeople" in todays_session([{**own, "sourceTemplateId": "tpl-x"}], "2026-12-06")
+    assert "textFromOtherPeople" in todays_session([{**own, "trainerId": "u-t"}], "2026-12-06")

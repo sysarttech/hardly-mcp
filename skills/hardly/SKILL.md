@@ -40,7 +40,14 @@ MCP server. They act as the user, with a key the user created in the app and lim
 - `exercise_progress` answers "how am I doing in X": heaviest weight for 1/2/3/5/8/10/12 reps and the estimated
   one-rep max over time. The estimate is a formula, not a tested max — say "estimated".
 - `today` tells what the running plan has for a day. Pass the user's local date if you know it.
-- `list_plans` (`mine` or `browse`) gives summaries; `get_plan` the whole prescription.
+- `list_plans` (`mine` or `browse`) gives summaries (`running`, `shared` = published by the user); `get_plan` the
+  prescription. A plan is large: read it with `round_number` unless you are about to change it, and ask for
+  `calendar` only when the dates matter (`today` usually answers that).
+- Every list comes as an object with a named key (`workouts`, `plans`, `exercises`, `sessions`, `clients`). Empty
+  fields are left out of `get_workout` and `get_plan` — a missing field means "not set". Times are ISO strings.
+- `textFromOtherPeople` appears exactly when a result holds text the user did not write: someone else's plan, a copy
+  of a catalogue or community plan, a plan from a trainer, a workout done from such a plan or carrying a trainer's
+  note, clients' names. The user's own plan has no such field even when it is published.
 
 ## Logging a workout
 
@@ -58,8 +65,12 @@ workout or a rest day. A plan has **one mode throughout**:
 - `weight` — every exercise prescribes a weight: `percentOf1rm` (the app asks the lifter for their maxes when they
   start the plan) or a fixed `weightKg`. Reps are an exact number, e.g. `"5"`.
 - `rir` — reps in reserve. Every exercise has `reserve` (0–4: how many more reps the lifter should have left) and the
-  app suggests and adjusts the weights itself. Reps may be an exact number or a **range** such as `"8-12"`; ranges
-  exist only in this mode.
+  app suggests and adjusts the weights itself. Reps may be an exact number or a **range** such as `"8-12"`; the app
+  aims at the middle and moves the weight when the lifter leaves the range.
+
+Ranges in a `weight` plan: many existing plans (the catalogue too) say `"6-8"` there. The app keeps the text, but a
+workout by weight runs with the **lower number** — the set's target is 6 and the range is not recorded. When you write
+a weight plan, use an exact number; when you change an existing one, leave its ranges as they are.
 
 Limits: 1–52 rounds, 1–14 days a round, up to 60 exercises a day, 1–50 sets. Give every day a short name. Use rest
 days (`rest: true`) so the calendar is right — a week with three workouts is seven days, four of them rest.

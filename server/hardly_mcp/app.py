@@ -5,7 +5,9 @@ request; each tool passes it on to the Hardly API, which checks what that key ma
 nothing about the account can be changed through this server — the API has no such routes open to keys."""
 from __future__ import annotations
 
+import hashlib
 import os
+import time
 from datetime import date as Date
 from datetime import datetime, timezone
 from typing import Annotated, Any
@@ -14,6 +16,8 @@ from urllib.parse import quote
 import httpx
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.server.auth.provider import AccessToken, TokenVerifier
+from mcp.server.auth.settings import AuthSettings
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import ToolAnnotations
 from pydantic import Field
@@ -28,8 +32,50 @@ READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 PUBLISH = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=True)
 
+# OAuth (optional): with OAUTH_ISSUER set, a request without a live token is answered 401 with a pointer to the
+# authorization server, which is how hosted assistants learn to sign in. Keys made in the app keep working — they are
+# the same kind of token. Without OAUTH_ISSUER the server behaves as before: tools/list is open, every tool needs a key.
+# The switch is exactly MCP_OAUTH=1 together with MCP_HOST ("0", "true" or an empty host switch nothing on);
+# OAUTH_ISSUER sets the issuer directly, for development.
+OAUTH_ISSUER = os.getenv("OAUTH_ISSUER", "").strip().rstrip("/") or (
+    f"https://{os.getenv('MCP_HOST', '').strip()}" if os.getenv("MCP_OAUTH", "").strip() == "1" and os.getenv("MCP_HOST", "").strip() else "")
+PUBLIC_URL = os.getenv("MCP_URL", "").strip().rstrip("/") or (f"{OAUTH_ISSUER}/mcp" if OAUTH_ISSUER else "")
+_checked: dict[str, tuple[float, AccessToken | None]] = {}       # sha256(token) -> (until, verdict); 30 s, keeps one API call per request off the hot path
+
+
+class Verifier(TokenVerifier):
+    """Asks the Hardly API whether the token is alive and was issued for this server. What the token may do is still
+    decided by the API on every call; this only lets the transport answer 401 early."""
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        if not token.startswith("hf_") or len(token) > 200:
+            return None
+        key, now = hashlib.sha256(token.encode()).hexdigest(), time.time()
+        hit = _checked.get(key)
+        if hit and hit[0] > now:
+            return hit[1]
+        try:
+            async with httpx.AsyncClient(timeout=TIMEOUT) as client:
+                res = await client.get(f"{API}/api/tokens/check", headers={"Authorization": f"Bearer {token}"})
+            data = res.json() if res.status_code == 200 else None
+        except (httpx.HTTPError, ValueError):
+            data = None
+        if data is None:
+            return AccessToken(token=token, client_id="hardly", scopes=[])      # API unreachable: let the tool call report it, do not force a new sign-in
+        verdict = None
+        if data.get("active") and data.get("resource") in (None, PUBLIC_URL):   # a token issued for another server is not ours
+            verdict = AccessToken(token=token, client_id="hardly", scopes=list(data.get("scopes") or []), expires_at=data.get("expiresAt"))
+        if len(_checked) > 2000:
+            _checked.clear()
+        _checked[key] = (now + 30, verdict)
+        return verdict
+
+
+_auth = dict(token_verifier=Verifier(), auth=AuthSettings(issuer_url=OAUTH_ISSUER, resource_server_url=PUBLIC_URL, validate_token_resource=False)) if OAUTH_ISSUER else {}
+
 mcp = MCPServer(
     "Hardly",
+    **_auth,
     title="Hardly — workout journal and training plans",
     website_url="https://hardly.fit",
     instructions=(
@@ -126,31 +172,40 @@ async def whoami(ctx: Context) -> dict:
 
 @mcp.tool(title="Search exercises", annotations=READ)
 async def search_exercises(ctx: Context, query: Annotated[str, Field(description="Part of the exercise name in English, e.g. 'squat', 'row', 'bench'", min_length=1, max_length=60)],
-                           limit: Annotated[int, Field(ge=1, le=40)] = 15) -> list[dict]:
+                           limit: Annotated[int, Field(ge=1, le=40)] = 15) -> dict:
     """Find exercises in the Hardly catalogue. Use the returned id wherever an exerciseId is needed — never make one up."""
     q = query.strip().lower()
     words = q.split()
     found = [e for e in await call(ctx, "GET", "/api/exercises") if all(w in (e.get("name") or "").lower() for w in words)]
     found.sort(key=lambda e: (not (e.get("name") or "").lower().startswith(q), len(e.get("name") or "")))
-    return [{"id": e["id"], "name": e.get("name"), "equipment": e.get("equipment"), "muscles": e.get("muscleGroups"), "bodyweight": bool(e.get("bodyweight")),
-             "custom": bool(e.get("isCustom"))} for e in found[:limit]]
+    return {"exercises": [{"id": e["id"], "name": e.get("name"), "equipment": e.get("equipment"), "muscles": e.get("muscleGroups"), "bodyweight": bool(e.get("bodyweight")),
+             "custom": bool(e.get("isCustom"))} for e in found[:limit]]}
 
 
 @mcp.tool(title="List workouts", annotations=READ)
 async def list_workouts(ctx: Context, since: Annotated[str | None, Field(description="Only workouts on or after this day, YYYY-MM-DD", pattern=DAY)] = None,
                         until: Annotated[str | None, Field(description="Only workouts on or before this day, YYYY-MM-DD", pattern=DAY)] = None,
                         exercise_id: Annotated[str | None, Field(description="Only workouts that contain this exercise", pattern=ID_RULE)] = None,
-                        limit: Annotated[int, Field(ge=1, le=100)] = 20) -> list[dict]:
+                        limit: Annotated[int, Field(ge=1, le=100)] = 20) -> dict:
     """The user's past workouts, newest first, as short summaries (date, exercises, sets, volume in kg). Use get_workout for every set.
     Narrow it with since / until / exercise_id rather than asking for many."""
     params = {k: v for k, v in (("from", since), ("to", until), ("exercise", exercise_id), ("limit", limit)) if v}
-    return [shape.workout_summary(w) for w in await call(ctx, "GET", "/api/workouts", params=params)]
+    return {"workouts": [shape.workout_summary(w) for w in await call(ctx, "GET", "/api/workouts", params=params)]}
 
 
 @mcp.tool(title="Get a workout", annotations=READ)
 async def get_workout(ctx: Context, workout_id: Id) -> dict:
-    """One workout in full: every set with its weight (kg), reps, what was planned, rest, reported reserve and notes."""
-    return shape.flag_workout(await call(ctx, "GET", f"/api/workouts/{seg(workout_id)}"))
+    """One workout in full: every set with its weight (kg), reps, what was planned, rest, reported reserve and notes.
+    Empty fields are left out; times are ISO strings."""
+    workout = await call(ctx, "GET", f"/api/workouts/{seg(workout_id)}")
+    foreign = False
+    if workout.get("planId") and not workout.get("trainerNote"):
+        # the day name and exercise notes come from the plan: flag them only when that plan was not written by the user
+        try:
+            foreign = shape.written_by_others(await call(ctx, "GET", f"/api/plans/{seg(workout['planId'])}"))
+        except ToolError:
+            foreign = True          # the plan is gone or not readable — be careful
+    return shape.full_workout(workout, plan_is_foreign=foreign)
 
 
 @mcp.tool(title="Progress in an exercise", annotations=READ)
@@ -174,22 +229,28 @@ async def list_plans(ctx: Context, which: Annotated[str, Field(description="'min
 
 
 @mcp.tool(title="Get a plan", annotations=READ)
-async def get_plan(ctx: Context, plan_id: Id) -> dict:
-    """One plan in full: rounds, days and every exercise with sets, reps and the weight rule (percent of 1RM, fixed kg, or reps in reserve)."""
-    return shape.flag_plan(await call(ctx, "GET", f"/api/plans/{seg(plan_id)}"))
+async def get_plan(ctx: Context, plan_id: Id,
+                   round_number: Annotated[int | None, Field(description="Only this round (1 = the first). A long plan is large — read it a round at a time unless you are about to change it.", ge=1, le=52)] = None,
+                   calendar: Annotated[bool, Field(description="Include the dated calendar of a running plan (long). The today tool is usually enough.")] = False) -> dict:
+    """One plan: rounds, days and every exercise with sets, reps and the weight rule (percent of 1RM, fixed kg, or reps in reserve).
+    `rounds` is the total, `shared` says whether the user's own plan is published. Empty fields are left out.
+    Before update_plan read the whole plan (no round_number)."""
+    try:
+        return shape.full_plan(await call(ctx, "GET", f"/api/plans/{seg(plan_id)}"), round_number, calendar)
+    except shape.BadInput as e:
+        raise ToolError(str(e))
 
 
 @mcp.tool(title="What is planned today", annotations=READ)
 async def today(ctx: Context, day: Annotated[str | None, Field(description="The user's local date, YYYY-MM-DD; default is the server's today")] = None) -> dict:
     """The running plan and what it has for today: the workout with its exercises, a rest day, workouts missed before today and the next date."""
-    out = shape.todays_session(await call(ctx, "GET", "/api/plans", params={"mine": 1, "active": 1}), day or Date.today().isoformat())
-    return {**out, "textFromOtherPeople": shape.NOTE_OTHERS} if out.get("plan") else out
+    return shape.todays_session(await call(ctx, "GET", "/api/plans", params={"mine": 1, "active": 1}), day or Date.today().isoformat())
 
 
 @mcp.tool(title="Saved sessions", annotations=READ)
-async def list_saved_sessions(ctx: Context) -> list[dict]:
+async def list_saved_sessions(ctx: Context) -> dict:
     """Named line-ups of exercises the user saved for workouts without a plan."""
-    return await call(ctx, "GET", "/api/sessions")
+    return {"sessions": [shape.compact(x) for x in await call(ctx, "GET", "/api/sessions")]}
 
 
 # --- writing -------------------------------------------------------------------------------------------------------
@@ -219,7 +280,7 @@ def _plan(name, rounds, mode, goal, level, description, plan_id=""):
 
 
 PLAN_ROUNDS = ("A list of rounds; a round is a list of days; a day is {name, rest?: bool, exercises: [{exerciseId, sets, reps, restSeconds?, "
-               "percentOf1rm? | weightKg? (weight plans), reserve?: 0-4 (RIR plans), notes?, tempoSeconds?, warmups?: [{percent, reps}]}]}. reps is a string: '5', or in an RIR plan a range like '8-12'. "
+               "percentOf1rm? | weightKg? (weight plans), reserve?: 0-4 (RIR plans), notes?, tempoSeconds?, warmups?: [{percent, reps}]}]}. reps is a string: '5' or a range '8-12'. In an RIR plan the app works with the whole range; in a weight plan a range is kept as written but the workout runs with its lower number, so prefer an exact number there."
                "A round is usually a week of 7 days but may be 1-14 days; rest days are days with rest: true.")
 
 

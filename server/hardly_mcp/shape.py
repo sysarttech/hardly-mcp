@@ -20,9 +20,47 @@ def flag_plan(plan: dict) -> dict:
     return {**plan, "textFromOtherPeople": NOTE_OTHERS} if written_by_others(plan) else plan
 
 
-def flag_workout(workout: dict) -> dict:
-    """A workout carries other people's text when a trainer wrote a note on it or it came from a trainer's plan."""
-    return {**workout, "textFromOtherPeople": NOTE_OTHERS} if workout.get("trainerNote") or workout.get("planId") else workout
+
+def compact(value):
+    """Drop what says nothing — fields that are null or an empty string — at every depth. Zero, false and empty lists stay."""
+    if isinstance(value, dict):
+        return {k: compact(v) for k, v in value.items() if v is not None and v != ""}
+    if isinstance(value, list):
+        return [compact(v) for v in value]
+    return value
+
+
+def _iso(ms) -> str | None:
+    try:
+        return datetime.fromtimestamp(float(ms) / 1000, tz=timezone.utc).isoformat()
+    except (TypeError, ValueError, OverflowError, OSError):
+        return None
+
+
+def full_workout(workout: dict, plan_is_foreign: bool) -> dict:
+    """One workout with every set, read the same way as its summary: the mode is always stated, every time is an ISO
+    string (the app stores the end of a set as milliseconds), empty fields are left out. Other people's text is flagged
+    when a trainer wrote a note on it or the plan it came from was not written by the user."""
+    w = {**workout, "mode": workout.get("mode") or "weight"}
+    w["exercises"] = [{**e, "sets": [{**s, "endedAt": _iso(s["endedAt"])} if isinstance(s.get("endedAt"), (int, float)) else s for s in e.get("sets") or []]}
+                      for e in workout.get("exercises") or []]
+    w = compact(w)
+    return {**w, "textFromOtherPeople": NOTE_OTHERS} if workout.get("trainerNote") or plan_is_foreign else w
+
+
+def full_plan(plan: dict, round_number: int | None = None, calendar: bool = False) -> dict:
+    """One plan with its prescription, kept small: empty fields are left out, the calendar of a running plan only on
+    request, and one round at a time when asked. `rounds` is always the total; `shared` says whether the user's own
+    plan is published."""
+    weeks = plan.get("weeks") or []
+    if round_number is not None and not 1 <= round_number <= len(weeks):
+        raise BadInput(f"this plan has rounds 1 to {len(weeks)}")
+    p = {**plan, "rounds": len(weeks), "weeks": weeks if round_number is None else [weeks[round_number - 1]]}
+    if plan.get("isMine"):
+        p["shared"] = plan.get("origin") == "community"
+    if not calendar and p.pop("schedule", None):
+        p["calendar"] = "left out — ask with calendar=true, or use the today tool"
+    return flag_plan(compact(p))
 
 
 # --- reading -------------------------------------------------------------------------------------------------------
@@ -51,6 +89,7 @@ def plan_summary(p: dict) -> dict:
     mine = bool(p.get("isMine"))
     out = {"id": p.get("id"), "name": p.get("name"), "mine": mine, "origin": p.get("origin"), "rounds": len(weeks), "trainingDays": len(days),
            "mode": p.get("intendedMode") or "weight", "tags": p.get("tags") or [], "running": bool(p.get("isActive")) if mine else None,
+           "shared": (p.get("origin") == "community") if mine else None,
            "author": p.get("authorName"), "startedBy": p.get("startedBy"), "rating": p.get("averageRating")}
     return {k: v for k, v in out.items() if v is not None}
 
@@ -99,7 +138,8 @@ def todays_session(plans: list[dict], today: str) -> dict:
     session = next((s for s in sessions if s.get("date") == today), None)
     overdue = [s["date"] for s in sessions if not s.get("outcome") and (s.get("date") or "") < today]
     nxt = next((s["date"] for s in sessions if not s.get("outcome") and (s.get("date") or "") > today), None)
-    out: dict = {"plan": {"id": plan.get("id"), "name": plan.get("name"), "mode": plan.get("runMode") or plan.get("intendedMode") or "weight"},
+    foreign = {"textFromOtherPeople": NOTE_OTHERS} if written_by_others(plan) else {}
+    out: dict = {**foreign, "plan": {"id": plan.get("id"), "name": plan.get("name"), "mode": plan.get("runMode") or plan.get("intendedMode") or "weight"},
                  "today": today, "missedBefore": overdue, "nextDate": nxt}
     if not session:
         return {**out, "session": None, "message": "Rest day — nothing is planned for today."}
@@ -108,6 +148,15 @@ def todays_session(plans: list[dict], today: str) -> dict:
 
 
 # --- writing -------------------------------------------------------------------------------------------------------
+
+def reps_ok(text: str) -> bool:
+    """Reps as the app stores them: an exact number ('5') or a range ('8-12'), 1-200, the top above the bottom."""
+    m = re.fullmatch(r"(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?", text or "")
+    if not m:
+        return False
+    low, high = int(m.group(1)), int(m.group(2)) if m.group(2) else None
+    return 1 <= low <= 200 and (high is None or low < high <= 200)
+
 
 class BadInput(ValueError):
     pass
@@ -168,8 +217,8 @@ def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, lev
             exs = []
             for order, e in enumerate(d.get("exercises") or []):
                 sets, reps = e.get("sets"), str(e.get("reps") or "").strip()
-                if not e.get("exerciseId") or not isinstance(sets, int) or not 1 <= sets <= 50 or not reps:
-                    raise BadInput("every exercise needs exerciseId, sets (1-50) and reps (e.g. '5' or, in an RIR plan, '8-12')")
+                if not e.get("exerciseId") or not isinstance(sets, int) or not 1 <= sets <= 50 or not reps_ok(reps):
+                    raise BadInput("every exercise needs exerciseId, sets (1-50) and reps ('5' or a range such as '8-12', 1-200)")
                 x = {"exerciseId": e["exerciseId"], "order": order, "targetSets": sets, "targetReps": reps, "restSeconds": int(e.get("restSeconds") or 120)}
                 # carried through so that changing a plan does not silently drop them
                 if isinstance(e.get("notes"), str) and e["notes"].strip():
@@ -185,8 +234,6 @@ def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, lev
                         raise BadInput("reserve (reps left in the tank) is 0-4")
                     x.update(weightMode="rir", targetRir=rir)
                 else:
-                    if "-" in reps or "–" in reps:
-                        raise BadInput("rep ranges are for RIR plans only; a weight plan needs an exact number of reps")
                     if isinstance(e.get("percentOf1rm"), (int, float)) and 20 <= e["percentOf1rm"] <= 110:
                         x.update(weightMode="percent", targetPercent=float(e["percentOf1rm"]))
                     elif isinstance(e.get("weightKg"), (int, float)) and 0 <= e["weightKg"] <= 1000:
