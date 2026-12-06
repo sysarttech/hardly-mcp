@@ -4,11 +4,18 @@ The server, the skill and the Claude Code plugin share one version (`server/hard
 `.claude-plugin/plugin.json`, `skills/hardly/SKILL.md`). Every release is tagged `v<version>`.
 The first number changes when a tool's answer changes shape in a way an assistant has to know about.
 
+This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
+
+## 0.2.4 — 2026-12-06
+
+Changed:
+- `search_exercises` returns catalogue exercises only; the `custom` field is gone.
+
 ## 0.2.3 — 2026-12-06
 
 Fixed:
-- An exercise id that does not exist is refused by `log_workout`, `create_plan` and `update_plan` (the Hardly API now
-  checks it for everything an assistant writes; it used to be stored, and then had "records").
+- `log_workout`, `create_plan` and `update_plan` refuse an exercise id that is not in the catalogue, with a message
+  that points to `search_exercises`.
 - `save_session` answers in the same tidy form as the other tools.
 - The server tells the API its real version.
 

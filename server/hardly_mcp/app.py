@@ -103,8 +103,8 @@ HINTS = {
     "plan.from_trainer": "A plan given by a trainer cannot be shared by the client.",
     "workout.log_date": "A workout can be logged for today or up to 14 days back.",
     "id.invalid": "That id contains characters that are not allowed.",
-    "exercise.unknown": "One of the exercise ids does not exist in this account. Find the exercise with search_exercises and use the id it returns — never make one up.",
-    "session.invalid_exercises": "One of the exercise ids does not exist in this account, or there are too many exercises. Find each exercise with search_exercises.",
+    "exercise.unknown": "One of the exercise ids is not in the Hardly catalogue. Find the exercise with search_exercises and use the id it returns — never make one up.",
+    "session.invalid_exercises": "One of the exercise ids is not in the Hardly catalogue, or there are too many exercises. Find each exercise with search_exercises.",
     "plan.shared": "A published plan cannot be changed by an assistant. Take it back first (unshare_plan), change it, then publish again — and ask the user before each step.",
     "plan.running": "A plan that is running is changed in the Hardly app, which re-plans its calendar. Offer to create a new plan instead.",
     "token.daily_limit": "The daily limit of changes an assistant may make in this account is reached. Try again tomorrow.",
@@ -181,10 +181,9 @@ async def search_exercises(ctx: Context, query: Annotated[str, Field(description
     """Find exercises in the Hardly catalogue. Use the returned id wherever an exerciseId is needed — never make one up."""
     q = query.strip().lower()
     words = q.split()
-    found = [e for e in await call(ctx, "GET", "/api/exercises") if all(w in (e.get("name") or "").lower() for w in words)]
+    found = [e for e in await call(ctx, "GET", "/api/exercises") if not e.get("isCustom") and all(w in (e.get("name") or "").lower() for w in words)]
     found.sort(key=lambda e: (not (e.get("name") or "").lower().startswith(q), len(e.get("name") or "")))
-    return {"exercises": [{"id": e["id"], "name": e.get("name"), "equipment": e.get("equipment"), "muscles": e.get("muscleGroups"), "bodyweight": bool(e.get("bodyweight")),
-             "custom": bool(e.get("isCustom"))} for e in found[:limit]]}
+    return {"exercises": [{"id": e["id"], "name": e.get("name"), "equipment": e.get("equipment"), "muscles": e.get("muscleGroups"), "bodyweight": bool(e.get("bodyweight"))} for e in found[:limit]]}
 
 
 @mcp.tool(title="List workouts", annotations=READ)

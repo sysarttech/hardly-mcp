@@ -5,7 +5,7 @@ description: Work with the user's Hardly (hardly.fit) strength-training account 
 
 # Hardly
 
-Skill version: 0.2.3. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
+Skill version: 0.2.4. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
 that the Hardly plugin has an update (`updatePlugin` in the same answer holds the commands) and carry on. The server
 itself is always current, but an assistant may hold an older list of its tools: Claude Code reads the tool list when
 a session starts and keeps it until the session is restarted. So after an update the user restarts the session; until
