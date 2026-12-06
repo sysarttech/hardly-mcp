@@ -258,7 +258,7 @@ def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, lev
                     elif isinstance(e.get("weightKg"), (int, float)) and 0 <= e["weightKg"] <= 1000:
                         x.update(weightMode="absolute", targetWeight=float(e["weightKg"]))
                     else:
-                        raise BadInput("in a weight plan every exercise needs percentOf1rm (20-110) or weightKg")
+                        raise BadInput(f"in a weight plan every exercise needs percentOf1rm (20-110) or weightKg (0-1000) — missing for {e['exerciseId']} on day '{d.get('name') or '?'}'")
                 exs.append(x)
             if not exs:
                 raise BadInput("a training day needs at least one exercise (or mark it rest: true)")

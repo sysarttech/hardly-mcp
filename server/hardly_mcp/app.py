@@ -300,9 +300,12 @@ def _plan(name, rounds, mode, goal, level, description, plan_id=""):
         raise bad(e)
 
 
-PLAN_ROUNDS = ("A list of rounds; a round is a list of days; a day is {name, rest?: bool, exercises: [{exerciseId, sets, reps, restSeconds?, "
-               "percentOf1rm? | weightKg? (weight plans), reserve?: 0-4 (RIR plans), notes?, tempoSeconds?, warmups?: [{percent, reps}]}]}. reps is a string: '5' or a range '8-12'. In an RIR plan the app works with the whole range; in a weight plan a range is kept as written but the workout runs with its lower number, so prefer an exact number there."
-               "A round is usually a week of 7 days but may be 1-14 days; rest days are days with rest: true.")
+PLAN_ROUNDS = ("A list of rounds; a round is a list of days (usually 7, at most 14); a day is {name, exercises: [...]} or {rest: true}. "
+               "An exercise is {exerciseId, sets: 1-50, reps: '5' or a range '8-12', restSeconds?, notes?, tempoSeconds?, warmups?: [{percent, reps}]} "
+               "plus its weight rule, which depends on the plan's mode. "
+               "In a weight plan: every exercise needs exactly one of percentOf1rm (20-110, percent of the lifter's one-rep max) or weightKg "
+               "(0-1000; 0 for a bodyweight exercise) — a plan without it is refused; a rep range is kept as written but the workout runs with its lower number. "
+               "In an RIR plan: reserve (0-4 reps left in the tank, 2 when left out) and no weight; the app suggests the weights and works with the whole rep range.")
 
 
 @mcp.tool(title="Create a plan", annotations=WRITE)
