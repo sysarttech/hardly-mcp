@@ -24,7 +24,7 @@ with the rights you chose, and you can remove it at any time in the app: *Profil
 | Way | You get | You copy anything? | Works in |
 |---|---|---|---|
 | **1. The plugin** (recommended) | the tools **and the skill** | no | Claude Code, claude.ai |
-| **2. The server alone** | the tools — [add the skill yourself](#add-the-skill-too) | no | any assistant that signs in to MCP servers |
+| **2. The server alone** | the tools — [add the skill yourself](#add-the-skill-too) | no | ChatGPT, claude.ai, Claude Code (all tried); any assistant that signs in to MCP servers |
 | **3. A key by hand** | the tools — [add the skill yourself](#add-the-skill-too) | a key, once | anything that can send a header |
 
 You need a version of the Hardly app that has **AI assistant access** in the profile. If it is missing, update the app.
@@ -59,6 +59,9 @@ Either way a page on hardly.fit opens — continue with [Approve in the app](#ap
 
 For an assistant that has no plugins, or when you want only the tools.
 
+- *ChatGPT (chatgpt.com):* add Hardly as a connector for a remote MCP server with the address
+  `https://mcp.hardly.fit/mcp` and sign in. ChatGPT has no Hardly plugin, so this is the way there — then upload the
+  skill as a file ([below](#add-the-skill-too)).
 - *claude.ai:* Settings → Connectors → Add custom connector → paste `https://mcp.hardly.fit/mcp` → Connect.
 - *Claude Code:* `claude mcp add --transport http hardly https://mcp.hardly.fit/mcp`, then in a session `/mcp` →
   `hardly` → Authenticate.
@@ -126,6 +129,8 @@ plans and at asking before it changes something. If your assistant supports skil
   — then in claude.ai turn on **Code execution and file creation** in Settings (skills need it), open
   **Customize → Skills**, press **+**, choose to upload a skill, pick `hardly.zip`, and switch the skill on. The labels
   are from Anthropic's help pages of December 2026 and may have moved; look for "Skills" under Customize.
+- *ChatGPT:* upload the file [`skills/hardly/SKILL.md`](skills/hardly/SKILL.md) as a skill — it takes the single
+  file, no ZIP needed.
 - *An assistant without skills:* paste the text of `SKILL.md` into its custom instructions or the project's
   instructions.
 
