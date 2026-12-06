@@ -19,7 +19,10 @@ def s(kg, reps, **over):
 
 def test_summary_counts_only_real_work():
     out = workout_summary(w("2026-12-01", [s(50, 5, warmup=True), s(100, 5), s(100, 5), s(110, 3, type="failed"), s(100, 5, completed=False)], via="mcp", logged=True))
-    assert out["exercises"] == [{"exerciseId": "ex-squat", "sets": 2, "top": (100, 5)}] and out["volumeKg"] == 1000.0
+    # two working sets counted; the warm-up, the failed one and the one not done are named as such, not hidden
+    assert out["exercises"] == [{"exerciseId": "ex-squat", "workingSets": 2, "otherSets": 3, "topSet": {"weightKg": 100, "reps": 5}}] and out["volumeKg"] == 1000.0
+    only = workout_summary(w("2026-12-01", [s(100, 5)]))["exercises"][0]
+    assert only == {"exerciseId": "ex-squat", "workingSets": 1, "topSet": {"weightKg": 100, "reps": 5}}          # nothing else: no otherSets
     assert out["writtenByAi"] is True and out["loggedAfterwards"] is True and out["fromPlan"] is False
 
 

@@ -91,8 +91,12 @@ def workout_summary(w: dict) -> dict:
     for e in w.get("exercises") or []:
         done = working(e.get("sets") or [])
         volume += sum((s.get("weight") or 0) * (s.get("reps") or 0) for s in done)
-        exercises.append({"exerciseId": e.get("exerciseId"), "sets": len(done),
-                          "top": max(((s.get("weight") or 0, s.get("reps") or 0) for s in done), default=None)})
+        top = max(((s.get("weight") or 0, s.get("reps") or 0) for s in done), default=None)
+        other = len(e.get("sets") or []) - len(done)
+        # `workingSets` are the sets that count (done, not warm-up, not failed) — the volume and the top set are theirs;
+        # `otherSets` says how many more the full workout shows, so the two readings do not contradict each other
+        exercises.append({"exerciseId": e.get("exerciseId"), "workingSets": len(done), **({"otherSets": other} if other else {}),
+                          **({"topSet": {"weightKg": top[0], "reps": top[1]}} if top else {})})
     return {"id": w.get("id"), "date": (w.get("date") or "")[:10], "name": w.get("name"), "fromPlan": bool(w.get("planId")),
             "mode": w.get("mode") or "weight", "loggedAfterwards": bool(w.get("logged")), "writtenByAi": w.get("via") == "mcp",
             "volumeKg": round(volume, 1), "exercises": exercises}

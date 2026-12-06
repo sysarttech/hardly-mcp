@@ -206,7 +206,9 @@ async def list_workouts(ctx: Context, since: Annotated[str | None, Field(descrip
                         until: Annotated[str | None, Field(description="Only workouts on or before this day, YYYY-MM-DD", pattern=DAY)] = None,
                         exercise_id: Annotated[str | None, Field(description="Only workouts that contain this exercise", pattern=ID_RULE)] = None,
                         limit: Annotated[int, Field(ge=1, le=100)] = 20) -> dict:
-    """The user's past workouts, newest first, as short summaries (date, exercises, sets, volume in kg). Use get_workout for every set.
+    """The user's past workouts, newest first, as short summaries. Per exercise: workingSets (sets that count: completed,
+    not warm-up, not failed), otherSets (warm-ups, failed and unfinished sets, when there are any) and topSet (the heaviest
+    working set). volumeKg is the weight times reps of the working sets. Use get_workout for every set.
     Narrow it with since / until / exercise_id rather than asking for many."""
     params = {k: v for k, v in (("from", since), ("to", until), ("exercise", exercise_id), ("limit", limit)) if v}
     return {"workouts": [shape.workout_summary(w) for w in await call(ctx, "GET", "/api/workouts", params=params)]}
