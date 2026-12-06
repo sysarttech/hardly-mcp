@@ -18,18 +18,42 @@ a plan, touch a running, published or trainer-given plan, or run a live workout.
 
 ## Connect
 
-The server is at **`https://mcp.hardly.fit/mcp`** (streamable HTTP). There are two ways in; both end with the same
-rights and the same list in the app, *Profile → AI assistant access*, where you can remove either at any time.
+The server is at **`https://mcp.hardly.fit/mcp`** (streamable HTTP). Whichever way you connect, the assistant ends up
+with the rights you chose, and you can remove it at any time in the app: *Profile → AI assistant access*.
 
-| | Sign in from the assistant | A key from the app |
-|---|---|---|
-| You copy anything? | no | a key, once |
-| Works in | assistants that sign in to MCP servers (tried: claude.ai, Claude Code) | anything that can send a header; the Claude Code plugin |
-| Lasts | until you remove it | 30, 90 or 365 days |
+| Way | You get | You copy anything? | Works in |
+|---|---|---|---|
+| **1. Claude Code plugin** (recommended) | the tools **and the skill** | a key, once | Claude Code |
+| **2. Sign in from the assistant** | the tools — [add the skill yourself](#add-the-skill-too) | no | claude.ai, Claude Code (both tried); other assistants that sign in to MCP servers |
+| **3. A key by hand** | the tools — [add the skill yourself](#add-the-skill-too) | a key, once | anything that can send a header |
 
 You need a version of the Hardly app that has **AI assistant access** in the profile. If it is missing, update the app.
 
-### A. Sign in from the assistant
+<img src="docs/img/profile-ai-access.png" width="260" alt="The profile in the Hardly app with the row AI assistant access highlighted">
+
+### 1. The Claude Code plugin
+
+The plugin adds the server and a **skill** — a longer briefing that teaches Claude how Hardly works: the two plan
+modes, when to ask you first, how to read little. It signs in with a key.
+
+1. **Make a key in the app:** *Profile → AI assistant access* (picture above). Under *Connect an assistant* give the
+   key a name, choose the [rights](#what-you-allow) and how long it is valid, and tap **Create key**.
+2. The key (`hf_…`) is shown **once**. Copy it. You get an e-mail that a key was created.
+3. **Install the plugin** and paste the key when Claude Code asks for it (it keeps it in its secure storage):
+
+   ```
+   claude plugin marketplace add sysarttech/hardly-mcp
+   claude plugin install hardly@hardly
+   ```
+
+   Inside a session the same is `/plugin marketplace add sysarttech/hardly-mcp`, then `/plugin` → Hardly → Install.
+
+Treat the key like a password: whoever has it can do what you allowed. Setting a new password removes every key and
+every connection.
+
+### 2. Sign in from the assistant
+
+Nothing to copy: the assistant sends you to a page, and you approve in the app.
 
 1. **Add the server in the assistant.**
    - *claude.ai:* Settings → Connectors → Add custom connector → paste `https://mcp.hardly.fit/mcp` → Connect.
@@ -40,42 +64,49 @@ You need a version of the Hardly app that has **AI assistant access** in the pro
    with an eight-character code. Nobody signs in on that page — you approve in the app, where you already are signed in.
 3. **Open the Hardly app → Profile → AI assistant access → Approve a connection** and scan the QR code or type the
    code. Or type your account's e-mail on the page and open the app: a card on Home leads to the same screen.
-4. **Check what the app shows** — who is connecting, where the request came from — and choose the rights
-   ([below](#what-you-allow)). Approve only what you started yourself, just now.
+
+   <img src="docs/img/approve-a-connection.png" width="260" alt="AI assistant access in the Hardly app with the button Approve a connection highlighted">
+
+4. **Check what the app shows** — who is connecting, where the request came from — and choose the
+   [rights](#what-you-allow). Approve only what you started yourself, just now.
 5. **The app shows a six-digit number. Type it into the page.** The page sends you back to the assistant, connected.
+6. **[Add the skill too](#add-the-skill-too)** — this way brings only the tools.
 
 A request lives five minutes and the number has three tries; if it runs out, start again in the assistant. You get an
 e-mail whenever an assistant is connected. An assistant we do not know by its address is shown with a warning — it
 may still be fine, but look twice at where it returns to.
 
-### B. A key from the app
+### 3. A key by hand
 
-1. In the app: **Profile → AI assistant access**. Under *Connect an assistant* give the key a name, choose the rights
-   and how long it is valid, and tap **Create key**.
-2. The key (`hf_…`) is shown **once**. Copy it. You get an e-mail that a key was created.
-3. Give it to the assistant as a header: `Authorization: Bearer hf_…`
+Make a key as in [way 1](#1-the-claude-code-plugin), steps 1–2, and give it to the assistant as a header:
+`Authorization: Bearer hf_…`
 
-   - *Claude Code, by hand:* `claude mcp add --transport http hardly https://mcp.hardly.fit/mcp --header "Authorization: Bearer hf_…"`
-   - *Claude Code, as a plugin (also brings the skill):* see below.
+- *Claude Code:* `claude mcp add --transport http hardly https://mcp.hardly.fit/mcp --header "Authorization: Bearer hf_…"`
+- *Anything else:* a remote MCP server at `https://mcp.hardly.fit/mcp` with that header.
 
-Treat the key like a password: whoever has it can do what you allowed. Setting a new password removes every key and
-every connection.
+Then [add the skill too](#add-the-skill-too).
 
-### The Claude Code plugin
+### Add the skill too
 
-The plugin adds the server **and a skill** — a longer briefing that teaches Claude how Hardly works (the two plan
-modes, when to ask first, how to read little). It signs in with a key:
+Ways 2 and 3 connect the **tools only**. The assistant is not blind without the skill — the server sends a short
+briefing of its own and every tool describes itself — but the skill
+([`skills/hardly/SKILL.md`](skills/hardly/SKILL.md)) is the longer version and makes it noticeably better at building
+plans and at asking before it changes something. If your assistant supports skills, give it that one:
 
-```
-claude plugin marketplace add sysarttech/hardly-mcp
-claude plugin install hardly@hardly
-```
+- *Claude Code:* put the folder among your personal skills —
 
-Claude Code asks for the key at installation and keeps it in its secure storage. Inside a session the same is
-`/plugin marketplace add sysarttech/hardly-mcp`, then `/plugin` → Hardly → Install.
+  ```
+  mkdir -p ~/.claude/skills && curl -sL https://github.com/sysarttech/hardly-mcp/archive/refs/heads/main.tar.gz \
+    | tar xz -C ~/.claude/skills --strip-components=2 hardly-mcp-main/skills/hardly
+  ```
 
-Without the plugin an assistant still gets the essentials: the server sends a short briefing of its own when it
-connects, and every tool describes itself.
+  (or simply use the [plugin](#1-the-claude-code-plugin), which brings it).
+- *claude.ai:* download this repository, zip the folder `skills/hardly`, and upload it as a skill in the settings.
+- *An assistant without skills:* paste the text of `SKILL.md` into its custom instructions or the project's
+  instructions.
+
+When the server is newer than your copy of the skill, the assistant can tell (`whoami` returns the server's version)
+— see [Updating](#updating).
 
 ## What you allow
 
