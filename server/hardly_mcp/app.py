@@ -103,6 +103,8 @@ HINTS = {
     "plan.from_trainer": "A plan given by a trainer cannot be shared by the client.",
     "workout.log_date": "A workout can be logged for today or up to 14 days back.",
     "id.invalid": "That id contains characters that are not allowed.",
+    "exercise.unknown": "One of the exercise ids does not exist in this account. Find the exercise with search_exercises and use the id it returns — never make one up.",
+    "session.invalid_exercises": "One of the exercise ids does not exist in this account, or there are too many exercises. Find each exercise with search_exercises.",
     "plan.shared": "A published plan cannot be changed by an assistant. Take it back first (unshare_plan), change it, then publish again — and ask the user before each step.",
     "plan.running": "A plan that is running is changed in the Hardly app, which re-plans its calendar. Offer to create a new plan instead.",
     "token.daily_limit": "The daily limit of changes an assistant may make in this account is reached. Try again tomorrow.",
@@ -138,7 +140,7 @@ async def call(ctx: Context, method: str, path: str, body: Any = None, params: d
     try:
         async with httpx.AsyncClient(timeout=TIMEOUT) as client:
             res = await client.request(method, f"{API}{path}", json=body, params=params,
-                                       headers={"Authorization": f"Bearer {_key(ctx)}", "X-App": "mcp 0.1.0", "User-Agent": "hardly-mcp/0.1.0"})
+                                       headers={"Authorization": f"Bearer {_key(ctx)}", "X-App": f"mcp {__version__}", "User-Agent": f"hardly-mcp/{__version__}"})
     except (httpx.HTTPError, httpx.InvalidURL):
         raise ToolError("Hardly is not reachable right now. Try again in a moment.")
     if res.status_code < 300:
@@ -347,7 +349,7 @@ async def unshare_plan(ctx: Context, plan_id: Id) -> dict:
 async def save_session(ctx: Context, name: Annotated[str, Field(min_length=1, max_length=60)],
                        exercises: Annotated[list[dict], Field(description="[{exerciseId, weight (kg), reps, sets, restSeconds, targetRir?: 0-4, repsMax?: top of a rep range, only with targetRir}]")]) -> dict:
     """Save a named line-up of exercises the user can start a workout from in the app (Quick start → Saved sessions)."""
-    return await call(ctx, "POST", "/api/sessions", {"name": name, "exercises": exercises})
+    return shape.compact(await call(ctx, "POST", "/api/sessions", {"name": name, "exercises": exercises}))
 
 
 # --- trainer ---------------------------------------------------------------------------------------------------------
