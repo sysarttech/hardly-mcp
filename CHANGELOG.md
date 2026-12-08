@@ -6,6 +6,22 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.4.1 — 2026-12-08
+
+Changed (stricter input — nothing is guessed any more):
+- `log_workout`: every set needs `weightKg`; write `0` for a bodyweight-only set. A set without a weight is refused.
+- `create_plan` / `update_plan`: an unknown exercise field, `percentOf1rm` together with `weightKg`, a weight in an RIR
+  plan or a value out of range is refused with the exercise named. `restSeconds: 0` stays 0; 120 is used only when
+  it is left out. A weight plan may carry `reserve` as a hint.
+- `log_workout` no longer judges the date by the server's clock; Hardly decides, with slack for time zones.
+
+Added:
+- `list_workouts` carries `textFromOtherPeople` when a workout's name came from a plan the user did not write.
+
+Fixed:
+- When Hardly cannot be reached to check a key, the server answers 503 with `Retry-After` instead of treating the
+  request as signed in or asking for a new sign-in.
+
 ## 0.4.0 — 2026-12-06
 
 Changed:

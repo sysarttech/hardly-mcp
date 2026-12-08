@@ -3,4 +3,4 @@ every call carries the user's own key (Authorization: Bearer hf_…) and the API
 
 # One version for the whole repository: the server, the skill and the plugin are released together.
 # Keep it equal to `.claude-plugin/plugin.json` (tests check) and tag the commit `v<version>`. See CHANGELOG.md.
-__version__ = "0.4.0"
+__version__ = "0.4.1"

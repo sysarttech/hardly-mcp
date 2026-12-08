@@ -49,18 +49,17 @@ def test_today_reads_the_calendar_of_the_running_plan():
 
 
 def test_a_logged_workout_is_what_the_api_expects():
-    doc = logged_workout("2026-12-05", [{"exerciseId": "ex-squat", "sets": [{"weightKg": 50, "reps": 5, "warmup": True}, {"weightKg": 100, "reps": 5, "reserve": 2}]}], "Legs", TODAY, by_reserve=True)
+    doc = logged_workout("2026-12-05", [{"exerciseId": "ex-squat", "sets": [{"weightKg": 50, "reps": 5, "warmup": True}, {"weightKg": 100, "reps": 5, "reserve": 2}]}], "Legs", by_reserve=True)
     assert doc["logged"] is True and doc["mode"] == "rir" and doc["date"] == "2026-12-05" and doc["name"] == "Legs"
     warm, work = doc["exercises"][0]["sets"]
     assert warm["warmup"] is True and "rir" not in warm and work == {"setNumber": 2, "type": "working", "weight": 100.0, "reps": 5, "targetWeight": 100.0, "targetReps": 5, "completed": True, "rir": 2}
 
 
-@pytest.mark.parametrize("day,exercises", [("2026-12-07", [{"exerciseId": "x", "sets": [{"weightKg": 1, "reps": 1}]}]), ("2026-11-01", [{"exerciseId": "x", "sets": [{"weightKg": 1, "reps": 1}]}]),
-                                           ("nonsense", [{"exerciseId": "x", "sets": [{"weightKg": 1, "reps": 1}]}]), ("2026-12-06", []), ("2026-12-06", [{"exerciseId": "x", "sets": []}]),
+@pytest.mark.parametrize("day,exercises", [("nonsense", [{"exerciseId": "x", "sets": [{"weightKg": 1, "reps": 1}]}]), ("2026-12-06", []), ("2026-12-06", [{"exerciseId": "x", "sets": []}]),
                                            ("2026-12-06", [{"exerciseId": "x", "sets": [{"weightKg": 1, "reps": 0}]}]), ("2026-12-06", [{"sets": [{"weightKg": 1, "reps": 5}]}])])
 def test_a_workout_that_cannot_be_logged_is_refused_before_it_reaches_the_api(day, exercises):
     with pytest.raises(BadInput):
-        logged_workout(day, exercises, None, TODAY)
+        logged_workout(day, exercises, None)
 
 
 def test_a_plan_document_in_both_modes():

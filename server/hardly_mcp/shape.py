@@ -102,6 +102,14 @@ def workout_summary(w: dict) -> dict:
             "volumeKg": round(volume, 1), "exercises": exercises}
 
 
+def workout_list(workouts: list[dict], my_plans: list[dict]) -> dict:
+    """Summaries of workouts. A workout done from a plan carries that plan's day name; when the plan was not written by
+    the user — or is no longer there to check — the list is flagged as holding other people's text."""
+    known = {p.get("id"): p for p in my_plans}
+    foreign = any(w.get("planId") and (w["planId"] not in known or written_by_others(known[w["planId"]])) for w in workouts)
+    return {"workouts": [workout_summary(w) for w in workouts], **({"textFromOtherPeople": NOTE_OTHERS} if foreign else {})}
+
+
 def plan_summary(p: dict) -> dict:
     weeks = p.get("weeks") or []
     days = [d for w in weeks for d in (w.get("days") or []) if not d.get("isRestDay")]
@@ -181,14 +189,14 @@ class BadInput(ValueError):
     pass
 
 
-def logged_workout(date: str, exercises: list[dict], name: str | None, today: Date, by_reserve: bool = False) -> dict:
-    """A workout that already happened, as the API stores it (logged: true, no times)."""
+def logged_workout(date: str, exercises: list[dict], name: str | None, by_reserve: bool = False) -> dict:
+    """A workout that already happened, as the API stores it (logged: true, no times).
+    Whether the day is within the allowed window is the API's call: it is the user's local day, and this server's
+    clock is not theirs."""
     try:
         day = Date.fromisoformat(date)
     except (TypeError, ValueError):
         raise BadInput("date must be YYYY-MM-DD")
-    if day > today or (today - day).days > 14:
-        raise BadInput("a workout can be logged for today or up to 14 days back")
     if not exercises:
         raise BadInput("at least one exercise with one set is needed")
     out = []
@@ -198,9 +206,12 @@ def logged_workout(date: str, exercises: list[dict], name: str | None, today: Da
             raise BadInput("every exercise needs exerciseId (from search_exercises) and at least one set")
         rows = []
         for n, s in enumerate(sets, 1):
-            reps, kg, warm = s.get("reps"), s.get("weightKg", 0), bool(s.get("warmup"))
-            if not isinstance(reps, int) or reps < 1 or reps > 200 or not isinstance(kg, (int, float)) or kg < 0 or kg > 1000:
-                raise BadInput("each set needs reps (1-200) and weightKg (0-1000; 0 = bodyweight)")
+            reps, kg, warm = s.get("reps"), s.get("weightKg"), bool(s.get("warmup"))
+            # a weight that was not given is not zero: zero means "bodyweight only" and has to be said
+            if isinstance(kg, bool) or not isinstance(kg, (int, float)) or kg < 0 or kg > 1000:
+                raise BadInput(f"every set needs weightKg (0-1000; write 0 for a bodyweight-only set) — missing or wrong in set {n} of {e['exerciseId']}")
+            if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1 or reps > 200:
+                raise BadInput(f"every set needs reps (1-200) — missing or wrong in set {n} of {e['exerciseId']}")
             rir = s.get("reserve")
             row = {"setNumber": n, "type": "warmup" if warm else "working", "weight": float(kg), "reps": reps, "targetWeight": float(kg), "targetReps": reps, "completed": True}
             if warm:
@@ -212,6 +223,7 @@ def logged_workout(date: str, exercises: list[dict], name: str | None, today: Da
     return {"id": "", "date": day.isoformat(), "logged": True, **({"name": name[:80]} if name else {}), **({"mode": "rir"} if by_reserve else {}), "exercises": out}
 
 
+EXERCISE_FIELDS = {"exerciseId", "sets", "reps", "restSeconds", "notes", "tempoSeconds", "warmups", "percentOf1rm", "weightKg", "reserve"}
 GOALS = ("strength", "hypertrophy", "conditioning")
 LEVELS = ("beginner", "intermediate", "advanced")
 
@@ -238,27 +250,56 @@ def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, lev
                 sets, reps = e.get("sets"), str(e.get("reps") or "").strip()
                 if not e.get("exerciseId") or not isinstance(sets, int) or not 1 <= sets <= 50 or not reps_ok(reps):
                     raise BadInput("every exercise needs exerciseId, sets (1-50) and reps ('5' or a range such as '8-12', 1-200)")
-                x = {"exerciseId": e["exerciseId"], "order": order, "targetSets": sets, "targetReps": reps, "restSeconds": int(e.get("restSeconds") or 120)}
-                # carried through so that changing a plan does not silently drop them
-                if isinstance(e.get("notes"), str) and e["notes"].strip():
-                    x["notes"] = e["notes"][:1000]
-                if is_finite(e.get("tempoSeconds")) and 0 < e["tempoSeconds"] <= 600:
+                where = f"{e['exerciseId']} on day '{d.get('name') or '?'}'"
+                # Nothing is changed or dropped quietly: a field this tool does not know, two weight rules at once or a
+                # value out of range is refused, and a default fills only what was left out.
+                unknown = sorted(set(e) - EXERCISE_FIELDS)
+                if unknown:
+                    raise BadInput(f"unknown field(s) {unknown} for {where}; an exercise takes {sorted(EXERCISE_FIELDS)}")
+                rest = e.get("restSeconds")
+                if rest is None:
+                    rest = 120
+                elif isinstance(rest, bool) or not isinstance(rest, int) or not 0 <= rest <= 3600:
+                    raise BadInput(f"restSeconds is a whole number 0-3600 — wrong for {where}")
+                x = {"exerciseId": e["exerciseId"], "order": order, "targetSets": sets, "targetReps": reps, "restSeconds": rest}
+                if e.get("notes") is not None:
+                    if not isinstance(e["notes"], str) or len(e["notes"]) > 1000:
+                        raise BadInput(f"notes is text of at most 1000 characters — wrong for {where}")
+                    if e["notes"].strip():
+                        x["notes"] = e["notes"]
+                if e.get("tempoSeconds") is not None:
+                    if not is_finite(e["tempoSeconds"]) or not 0 < e["tempoSeconds"] <= 600:
+                        raise BadInput(f"tempoSeconds is a number above 0 and at most 600 — wrong for {where}")
                     x["tempoSeconds"] = e["tempoSeconds"]
-                warm = [w for w in (e.get("warmups") or []) if isinstance(w, dict) and is_finite(w.get("percent")) and isinstance(w.get("reps"), int)][:6]
-                if warm:
-                    x["warmups"] = [{"percent": w["percent"], "reps": w["reps"]} for w in warm]
+                if e.get("warmups") is not None:
+                    warm = e["warmups"]
+                    if not isinstance(warm, list) or len(warm) > 6 or not all(isinstance(w, dict) and set(w) <= {"percent", "reps"} and is_finite(w.get("percent")) and 0 < w["percent"] <= 100
+                                                                              and isinstance(w.get("reps"), int) and not isinstance(w["reps"], bool) and 1 <= w["reps"] <= 50 for w in warm):
+                        raise BadInput(f"warmups is a list of at most 6 {{percent: 1-100, reps: 1-50}} — wrong for {where}")
+                    if warm:
+                        x["warmups"] = [{"percent": w["percent"], "reps": w["reps"]} for w in warm]
+                pct, kg, rir = e.get("percentOf1rm"), e.get("weightKg"), e.get("reserve")
+                if rir is not None and (isinstance(rir, bool) or not isinstance(rir, int) or not 0 <= rir <= 4):
+                    raise BadInput(f"reserve (reps left in the tank) is a whole number 0-4 — wrong for {where}")
                 if mode == "rir":
-                    rir = e.get("reserve", 2)
-                    if not isinstance(rir, int) or not 0 <= rir <= 4:
-                        raise BadInput("reserve (reps left in the tank) is 0-4")
-                    x.update(weightMode="rir", targetRir=rir)
+                    if pct is not None or kg is not None:
+                        raise BadInput(f"an RIR plan takes no weight: remove percentOf1rm / weightKg for {where} (the app suggests the weights)")
+                    x.update(weightMode="rir", targetRir=2 if rir is None else rir)
                 else:
-                    if isinstance(e.get("percentOf1rm"), (int, float)) and 20 <= e["percentOf1rm"] <= 110:
-                        x.update(weightMode="percent", targetPercent=float(e["percentOf1rm"]))
-                    elif isinstance(e.get("weightKg"), (int, float)) and 0 <= e["weightKg"] <= 1000:
-                        x.update(weightMode="absolute", targetWeight=float(e["weightKg"]))
+                    if pct is not None and kg is not None:
+                        raise BadInput(f"give percentOf1rm or weightKg, not both — for {where}")
+                    if pct is not None:
+                        if not is_finite(pct) or not 20 <= pct <= 110:
+                            raise BadInput(f"percentOf1rm is 20-110 — wrong for {where}")
+                        x.update(weightMode="percent", targetPercent=float(pct))
+                    elif kg is not None:
+                        if not is_finite(kg) or not 0 <= kg <= 1000:
+                            raise BadInput(f"weightKg is 0-1000 (0 = bodyweight) — wrong for {where}")
+                        x.update(weightMode="absolute", targetWeight=float(kg))
                     else:
-                        raise BadInput(f"in a weight plan every exercise needs percentOf1rm (20-110) or weightKg (0-1000) — missing for {e['exerciseId']} on day '{d.get('name') or '?'}'")
+                        raise BadInput(f"in a weight plan every exercise needs percentOf1rm (20-110) or weightKg (0-1000) — missing for {where}")
+                    if rir is not None:
+                        x["targetRir"] = rir          # a weight plan may carry the reserve as a hint for running it by RIR
                 exs.append(x)
             if not exs:
                 raise BadInput("a training day needs at least one exercise (or mark it rest: true)")
@@ -270,4 +311,4 @@ def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, lev
 
 
 def is_finite(n) -> bool:
-    return isinstance(n, (int, float)) and math.isfinite(n)
+    return isinstance(n, (int, float)) and not isinstance(n, bool) and math.isfinite(n)

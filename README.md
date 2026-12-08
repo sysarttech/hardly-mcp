@@ -236,6 +236,9 @@ A plan is a list of **rounds**; a round is a list of **days** (usually seven, at
 | "That is not the number" | Three tries, then start again. The number is the one the app shows after you approve. |
 | An exercise is refused | Its id is not in the catalogue. The assistant should look it up with `search_exercises`. |
 | A workout is refused for its date | Only today and the last 14 days can be logged. |
+| "every set needs weightKg" | A weight was left out. The assistant should ask you; bodyweight-only is written as 0. |
+| "unknown field" / "not both" when saving a plan | The assistant sent something the tool does not know or two weight rules for one exercise. It is told which exercise; it should fix that and try again. |
+| 503 "could not check the key just now" | Hardly was briefly unreachable. Try again in a moment; nothing is wrong with your key. |
 | A plan cannot be changed | It is running, published or from your trainer. Change it in the app, or let the assistant make a new one. |
 | New parameters or tools do not show up | The assistant read the tool list when the session started. Restart the session. |
 | "Too many…" / a daily limit | Wait; the limit is per account, not per assistant. |
