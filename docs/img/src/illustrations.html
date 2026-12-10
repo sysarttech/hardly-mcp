@@ -1,0 +1,99 @@
+<!doctype html>
+<!-- Illustrations for the README: made-up conversations in a neutral chat frame (not any real assistant's interface).
+     The tool names and the shape of the answers are the server's real ones. Rendered to ../example-*.png. -->
+<html lang="en"><head><meta charset="utf-8">
+<style>
+:root{--bg:#1b1c1c;--surface:#252727;--surface-2:#2f3232;--text:#f1f3ee;--muted:#9a9f99;--lime:#b8f23e;--lime-ink:#151b05}
+*{box-sizing:border-box}
+body{margin:0;padding:40px;background:#111212;font:400 17px/1.5 system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;color:var(--text)}
+.card{width:760px;margin:0 0 48px;border-radius:24px;background:var(--bg);overflow:hidden}
+.bar{display:flex;align-items:center;gap:10px;padding:14px 22px;background:var(--surface);color:var(--muted);font-size:14px}
+.bar b{color:var(--text);font-weight:600}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--lime)}
+.bar .tag{margin-left:auto;padding:3px 10px;border-radius:999px;background:var(--surface-2);font-size:12px;letter-spacing:.06em;text-transform:uppercase}
+.chat{padding:26px 22px 28px;display:flex;flex-direction:column;gap:16px}
+.you{align-self:flex-end;max-width:78%;padding:12px 16px;border-radius:18px 18px 4px 18px;background:var(--lime);color:var(--lime-ink);font-weight:500}
+.tools{display:flex;flex-wrap:wrap;gap:8px}
+.tool{padding:5px 12px;border-radius:999px;background:var(--surface);color:var(--muted);font:500 13px/1.4 ui-monospace,Menlo,Consolas,monospace}
+.tool::before{content:"⚙ ";opacity:.7}
+.ai{max-width:92%;padding:14px 18px;border-radius:18px 18px 18px 4px;background:var(--surface)}
+.ai p{margin:0 0 10px}.ai p:last-child{margin:0}
+.ai .muted{color:var(--muted)}
+table{border-collapse:collapse;width:100%;margin:6px 0 12px;font-size:15px}
+th{text-align:left;color:var(--muted);font-weight:500;padding:4px 10px 6px 0}
+td{padding:6px 10px 6px 0;border-top:1px solid var(--surface-2)}
+td.n,th.n{text-align:right;padding-right:0;font-variant-numeric:tabular-nums}
+.up{color:var(--lime);font-weight:600}
+.ask{border-left:3px solid var(--lime);padding-left:12px}
+</style></head><body>
+
+<div class="card" id="progress">
+  <div class="bar"><span class="dot"></span><b>AI assistant</b> · connected to Hardly<span class="tag">illustration</span></div>
+  <div class="chat">
+    <div class="you">How did my bench press go over the last two months?</div>
+    <div class="tools"><span class="tool">search_exercises</span><span class="tool">exercise_progress</span></div>
+    <div class="ai">
+      <p>You benched on 9 days since 10 October. Your estimated one-rep max went from 92.5 kg to <span class="up">98 kg (+5.5 kg)</span>.</p>
+      <table><tr><th>Reps</th><th>Heaviest</th><th class="n">When</th></tr>
+        <tr><td>1</td><td>95 kg</td><td class="n">5 Dec</td></tr>
+        <tr><td>3</td><td>90 kg</td><td class="n">28 Nov</td></tr>
+        <tr><td>5</td><td>85 kg</td><td class="n">5 Dec</td></tr>
+        <tr><td>8</td><td>77.5 kg</td><td class="n">14 Nov</td></tr></table>
+      <p class="muted">The last three sessions all set a new best for 5 reps or fewer. Warm-up and failed sets are not counted.</p>
+    </div>
+  </div>
+</div>
+
+<div class="card" id="log">
+  <div class="bar"><span class="dot"></span><b>AI assistant</b> · connected to Hardly<span class="tag">illustration</span></div>
+  <div class="chat">
+    <div class="you">I did squats 3×5 at 100 kg and Romanian deadlifts 3×8 at 80 this morning — log it.</div>
+    <div class="tools"><span class="tool">search_exercises</span></div>
+    <div class="ai">
+      <p class="ask">I will write this down for <b>today, 10 December</b>:</p>
+      <table><tr><th>Exercise</th><th>Sets</th><th class="n">Weight</th></tr>
+        <tr><td>Squat</td><td>3 × 5</td><td class="n">100 kg</td></tr>
+        <tr><td>Romanian Deadlift</td><td>3 × 8</td><td class="n">80 kg</td></tr></table>
+      <p>Is that right?</p>
+    </div>
+    <div class="you">Yes.</div>
+    <div class="tools"><span class="tool">log_workout</span></div>
+    <div class="ai"><p>Logged: 2 exercises, 6 working sets, 3,420 kg of volume. It is in your history in the app, marked as written down afterwards by your AI assistant.</p></div>
+  </div>
+</div>
+
+<div class="card" id="plan">
+  <div class="bar"><span class="dot"></span><b>AI assistant</b> · connected to Hardly<span class="tag">illustration</span></div>
+  <div class="chat">
+    <div class="you">Build me a four-day upper/lower plan for eight weeks, by percentages of my maxes. Show it to me before you save it.</div>
+    <div class="tools"><span class="tool">whoami</span><span class="tool">search_exercises</span><span class="tool">exercise_progress</span></div>
+    <div class="ai">
+      <p>Here is round 1 of 8. Each round adds 2.5 % on the main lifts; round 8 is lighter.</p>
+      <table><tr><th>Day</th><th>Main work</th><th class="n">Sets × reps</th></tr>
+        <tr><td>Mon · Upper A</td><td>Bench Press 75 %, Barbell Row 70 %</td><td class="n">4 × 6</td></tr>
+        <tr><td>Tue · Lower A</td><td>Squat 75 %, Romanian Deadlift 65 %</td><td class="n">4 × 6</td></tr>
+        <tr><td>Thu · Upper B</td><td>Military Press 70 %, Pull-Up</td><td class="n">4 × 8</td></tr>
+        <tr><td>Fri · Lower B</td><td>Deadlift 75 %, Front Squat 65 %</td><td class="n">3 × 5</td></tr></table>
+      <p class="ask">Shall I save it? It will wait in <b>Plan → My plans</b>; you start it in the app.</p>
+    </div>
+    <div class="you">Save it.</div>
+    <div class="tools"><span class="tool">create_plan</span></div>
+    <div class="ai"><p>Saved as “Upper / Lower, 8 weeks”. Nothing is running yet — open the plan in the app and pick a start date.</p></div>
+  </div>
+</div>
+
+<div class="card" id="trainer">
+  <div class="bar"><span class="dot"></span><b>AI assistant</b> · connected to Hardly<span class="tag">illustration</span></div>
+  <div class="chat">
+    <div class="you">Which of my clients missed a workout this week?</div>
+    <div class="tools"><span class="tool">list_clients</span></div>
+    <div class="ai">
+      <p>Two of your five clients missed one:</p>
+      <table><tr><th>Client</th><th>This week</th><th class="n">Missed</th></tr>
+        <tr><td>Martin</td><td>1 of 3 done</td><td class="n">1</td></tr>
+        <tr><td>Jana</td><td>2 of 4 done</td><td class="n">1</td></tr></table>
+      <p class="muted">The other three are on plan. I can open either client's last workouts, or leave a note on one — tell me which.</p>
+    </div>
+  </div>
+</div>
+</body></html>

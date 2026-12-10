@@ -1,7 +1,40 @@
 # Hardly MCP
 
 Connect an AI assistant to your [Hardly](https://hardly.fit) account. Hardly is a workout journal and training-plan
-app for strength training; with this server an assistant such as Claude can
+app for strength training; with this server Claude, ChatGPT or another assistant works with your training in plain
+words. The server is at **`https://mcp.hardly.fit/mcp`** — [how to connect](#connect).
+
+## What you can do with it
+
+The pictures are illustrations: the conversations are made up and the frame is no real assistant's interface. The
+tools named in them and the kind of answer they give are the server's real ones.
+
+**Ask how your training is going.** The assistant reads your log and your records per exercise and answers with your
+own numbers — bests by reps, the estimated one-rep max over time, what you did last week.
+
+<img src="docs/img/example-progress.png" width="560" alt="Illustration: the user asks how the bench press went over two months; the assistant answers with the change of the estimated max and a table of the heaviest sets by reps">
+
+**Write down a workout by telling it.** Say what you did; it finds the exercises, repeats back what it is about to
+write, and logs it after your yes. The workout shows in your history, marked as written afterwards by your assistant.
+
+<img src="docs/img/example-log.png" width="560" alt="Illustration: the user describes squats and Romanian deadlifts; the assistant shows what it will log, asks, and logs it after a yes">
+
+**Have a plan built, and see it before it is saved.** By percentages of your maxes or by reps in reserve, any number
+of days and weeks. It starts nothing: the plan waits in *Plan → My plans* and you start it in the app. A plan it
+changes keeps its earlier version, which you can put back.
+
+<img src="docs/img/example-plan.png" width="560" alt="Illustration: the user asks for a four-day upper/lower plan; the assistant shows the first round, asks whether to save it, and saves it after a yes">
+
+**For trainers: look over your clients.** Who trained, who missed a workout, what a client's last sessions looked
+like — and, when you say so, give a client a plan or leave a note on a workout.
+
+<img src="docs/img/example-trainer.png" width="560" alt="Illustration: a trainer asks which clients missed a workout this week; the assistant lists two of five with their week">
+
+More to try: [Things to ask](#things-to-ask).
+
+## What it can and cannot do
+
+With this server an assistant can
 
 - read your workouts, plans and progress,
 - write down a workout that already happened,
@@ -12,7 +45,7 @@ app for strength training; with this server an assistant such as Claude can
 It **cannot** delete workouts, plans or sessions, change your account, e-mail, password or subscription, start or stop
 a plan, touch a running, published or trainer-given plan, or run a live workout. Those stay in the app.
 
-**Contents:** [Connect](#connect) · [What you allow](#what-you-allow) · [Things to ask](#things-to-ask) ·
+**Contents:** [What you can do with it](#what-you-can-do-with-it) · [Connect](#connect) · [What you allow](#what-you-allow) · [Things to ask](#things-to-ask) ·
 [Tools](#tools) · [How answers look](#how-answers-look) · [When something does not work](#when-something-does-not-work) ·
 [Updating](#updating) · [Risks](#know-the-risks)
 
@@ -278,6 +311,7 @@ The assistant you connect sees the data you allow and handles it under its own t
   that key may do.
 - `skills/hardly/` — the skill.
 - `.claude-plugin/`, `.mcp.json` — the Claude Code plugin and its marketplace entry.
+- `docs/img/` — pictures for this page; the illustrations are drawn from `docs/img/src/illustrations.html`.
 - `server.json` — the server's entry in the official [MCP Registry](https://registry.modelcontextprotocol.io) (`fit.hardly/hardly`).
 
 ### Running the server yourself
