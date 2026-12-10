@@ -23,6 +23,18 @@ def test_plugin_skill_and_changelog_carry_the_same_version():
     assert f"## {__version__} " in (ROOT / "CHANGELOG.md").read_text()
 
 
+def test_the_registry_entry_carries_the_same_version_and_fits_the_registry():
+    """`server.json` is what the official MCP Registry lists (published with `mcp-publisher`). A published version
+    cannot be changed, so the file must say the version being released; the description is capped at 100 characters."""
+    entry = ROOT / "server.json"
+    if not entry.exists():
+        pytest.skip("only the server directory is here (the Docker image)")
+    data = json.loads(entry.read_text())
+    assert data["version"] == __version__
+    assert data["name"] == "fit.hardly/hardly" and len(data["description"]) <= 100
+    assert data["remotes"] == [{"type": "streamable-http", "url": "https://mcp.hardly.fit/mcp"}] and "packages" not in data
+
+
 def test_the_skill_can_be_uploaded_to_claude_ai():
     """claude.ai takes a skill as a ZIP of its folder; its help article caps `name` at 64 and `description` at 200
     characters and refuses frontmatter fields it does not know (checked 2026-12-06)."""

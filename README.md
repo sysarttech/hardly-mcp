@@ -278,6 +278,7 @@ The assistant you connect sees the data you allow and handles it under its own t
   that key may do.
 - `skills/hardly/` — the skill.
 - `.claude-plugin/`, `.mcp.json` — the Claude Code plugin and its marketplace entry.
+- `server.json` — the server's entry in the official [MCP Registry](https://registry.modelcontextprotocol.io) (`fit.hardly/hardly`).
 
 ### Running the server yourself
 
