@@ -223,6 +223,36 @@ def logged_workout(date: str, exercises: list[dict], name: str | None, by_reserv
     return {"id": "", "date": day.isoformat(), "logged": True, **({"name": name[:80]} if name else {}), **({"mode": "rir"} if by_reserve else {}), "exercises": out}
 
 
+IMPORT_BATCH = 50
+
+
+def import_batch(source: str, workouts: list[dict]) -> dict:
+    """Workouts from another app's history as the import route takes them: each keeps its own stable key from the
+    source, so sending the same history again replaces what was imported instead of doubling it."""
+    if not isinstance(source, str) or not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,23}", source):
+        raise BadInput("source must be a short lowercase name of the app the history comes from, like 'hevy'")
+    if not workouts:
+        raise BadInput("at least one workout is needed")
+    if len(workouts) > IMPORT_BATCH:
+        raise BadInput(f"at most {IMPORT_BATCH} workouts in one call — send the history in several calls")
+    seen, out = set(), []
+    for w in workouts:
+        key = str(w.get("key") or "").strip()
+        if not key or len(key) > 120:
+            raise BadInput("every workout needs a key (1-120 characters): its stable id in the source, or date plus title")
+        if key in seen:
+            raise BadInput(f"the key {key!r} is there twice — one workout, one key")
+        seen.add(key)
+        try:
+            doc = logged_workout(w.get("date"), w.get("exercises") or [], w.get("name"))
+        except BadInput as e:
+            raise BadInput(f"workout {key!r}: {e}")
+        notes = w.get("notes")
+        out.append({"key": key, "date": doc["date"], **({"name": doc["name"]} if doc.get("name") else {}),
+                    **({"notes": str(notes)[:1000]} if notes else {}), "exercises": doc["exercises"]})
+    return {"source": source, "workouts": out}
+
+
 EXERCISE_FIELDS = {"exerciseId", "sets", "reps", "restSeconds", "notes", "tempoSeconds", "warmups", "percentOf1rm", "weightKg", "reserve"}
 GOALS = ("strength", "hypertrophy", "conditioning")
 LEVELS = ("beginner", "intermediate", "advanced")

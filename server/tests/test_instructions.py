@@ -19,7 +19,7 @@ def test_instructions_fit_the_tightest_client_and_lead_with_what_matters():
 
 def test_every_tool_description_is_short_enough_to_survive_any_client():
     tools = asyncio.run(app.mcp.list_tools())
-    assert len(tools) == 19
+    assert len(tools) == 20
     for t in tools:
         assert 40 <= len(t.description or "") <= 1000, (t.name, len(t.description or ""))
         assert len(t.name) <= 64

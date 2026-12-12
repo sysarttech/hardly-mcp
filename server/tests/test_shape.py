@@ -184,3 +184,35 @@ def test_server_stamps_are_written_like_the_apps_times():
                    "date": "2026-12-01", "name": "2026-12-01T10:00:00 is not a stamp", "nested": [{"updatedAt": "2026-12-06T08:09:10+00:00"}]})
     assert got == {"sharedAt": "2026-12-01T10:00:00.123Z", "createdAt": "2026-12-01T10:00:00.000Z", "startedAt": "2026-12-01T17:00:00.000Z",
                    "date": "2026-12-01", "name": "2026-12-01T10:00:00 is not a stamp", "nested": [{"updatedAt": "2026-12-06T08:09:10.000Z"}]}
+
+
+from hardly_mcp import shape  # noqa: E402
+
+# --- import of a history from another app ----------------------------------------------------------------------------
+
+def _item(key="h-1", day="2024-03-05", **over):
+    return {"key": key, "date": day, "name": "Legs", "exercises": [{"exerciseId": "ex-squat", "sets": [{"weightKg": 100, "reps": 5}, {"weightKg": 60, "reps": 8, "warmup": True}]}], **over}
+
+
+def test_an_import_batch_is_shaped_like_logged_workouts_with_their_keys():
+    body = shape.import_batch("hevy", [_item(), _item("h-2", "2021-01-02", notes="felt fine")])
+    assert body["source"] == "hevy" and [w["key"] for w in body["workouts"]] == ["h-1", "h-2"]
+    first = body["workouts"][0]
+    assert first["date"] == "2024-03-05" and first["name"] == "Legs" and "id" not in first and "logged" not in first
+    assert [s["type"] for s in first["exercises"][0]["sets"]] == ["working", "warmup"] and first["exercises"][0]["sets"][0]["weight"] == 100.0
+    assert body["workouts"][1]["notes"] == "felt fine"
+
+
+@pytest.mark.parametrize("source, items, says", [
+    ("hevy", [], "at least one"),
+    ("hevy", [_item() for _ in range(51)], "50"),
+    ("hevy", [_item(), _item()], "twice"),
+    ("hevy", [_item(key="")], "key"),
+    ("hevy", [_item(day="5.3.2024")], "YYYY-MM-DD"),
+    ("Hevy App!", [_item()], "source"),
+    ("hevy", [{**_item(), "exercises": [{"exerciseId": "ex-squat", "sets": [{"reps": 5}]}]}], "weightKg"),
+])
+def test_a_bad_import_batch_is_refused_with_the_reason(source, items, says):
+    with pytest.raises(shape.BadInput) as e:
+        shape.import_batch(source, items)
+    assert says in str(e.value)
