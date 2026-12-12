@@ -64,6 +64,23 @@ missing number. Every set needs both `weightKg` and `reps`: a set without a weig
 by reps in reserve and told you the reserve per set, pass `by_reserve: true` and `reserve` (0–4, 4 = four or more).
 Read the summary back so the user can check it. It appears in their history marked as logged afterwards.
 
+## Importing a history from another app
+
+`import_workouts` writes workouts from **any past day** — for a history exported from another app (a CSV from Hevy,
+Strong…). It needs the right "Import history" (off by default; the user switches it on in Profile → AI assistant access).
+
+1. Read the export and group it into workouts. Give each a stable `key` — the source's own id, or date + title.
+2. Match every exercise name to a catalogue id with `search_exercises`. Mind the equipment in the name ("Bench Press
+   (Dumbbell)" is not the barbell bench press). Never invent an id.
+3. Before importing, show the user: how many workouts, the name → exercise matches, and what has **no match** (cardio,
+   exercises not in the catalogue). Unmatched exercises are left out — say so; a workout left with no exercise is skipped.
+4. Convert weights to kg. A set without a weight is `weightKg: 0` only for a bodyweight exercise; otherwise ask.
+5. Send at most 50 workouts a call, oldest first, and report `created` / `replaced` at the end.
+
+Running the same import again is safe: the same `key` replaces what was imported. Imported workouts count in history,
+records and statistics, **not in leagues**, and nothing done in Hardly itself is ever changed. There is a daily ceiling;
+a refusal says so and what is already imported stays.
+
 ## Building a plan
 
 A plan is a sequence of **rounds**; a round is a list of **days** (usually seven, at most fourteen); a day is a

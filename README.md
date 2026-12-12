@@ -179,6 +179,7 @@ When the server is newer than your copy of the skill, the assistant can tell (`w
 | Build plans | create your own plans and change the private ones that are not running | yes |
 | Publish plans | share a plan with the community under your name, or take it back (2 a day, 7 a week) | **no** |
 | Work with clients | trainers only: see clients and their workouts, give a plan, write a note on a workout | **no** |
+| Import history | write workouts from any past day — to bring a history over from another app; they count in history, records and statistics, not in leagues | **no** |
 
 Whatever an assistant writes is marked in the app as written by your AI assistant. When it changes one of your plans,
 Hardly keeps the earlier version (the last five changes, 90 days) and you can put it back on the plan's sheet. When it
@@ -221,6 +222,7 @@ The assistant starts nothing in the app for you: a plan it creates waits in *Pla
 | Tool | What it does |
 |---|---|
 | `log_workout` | records a workout that already happened (today or up to 14 days back) |
+| `import_workouts` | brings workouts from another app's history, any past day, up to 50 a call; the same key sent again replaces that import |
 | `create_plan` | saves a new plan; it does not start it |
 | `update_plan` | replaces the content of a private plan that is not running |
 | `share_plan` / `unshare_plan` | publishes a plan under your name / takes it back |

@@ -130,7 +130,7 @@ mcp = MCPServer(
         "get_plan round_number; today answers what the running plan has for a day. A set counts when it was completed and is neither a "
         "warm-up nor failed. whoami.showsUnits is what the user likes to see (1 kg = 2.20462 lb) — tools always take kg.\n"
         "log_workout records a workout that already happened, today or up to 14 days back (warmup: true for warm-up sets, weightKg 0 for "
-        "bodyweight, by_reserve with reserve 0-4 when the user trained by reps in reserve).\n"
+        "bodyweight, by_reserve with reserve 0-4 when the user trained by reps in reserve). Older days: import_workouts.\n"
         "A plan is rounds of days (a workout or rest: true; up to 14 days a round, 52 rounds) in one mode: weight (percentOf1rm or weightKg, "
         "exact reps — a range is stored but run with its lower number) or rir (reserve 0-4, reps may be a range like 8-12). A created plan "
         "waits in Plan > My plans; the user starts it in the app. update_plan takes the whole plan; the earlier version can be put back in the app.\n"
@@ -153,6 +153,9 @@ HINTS = {
     "plan.not_shareable": "An unchanged copy of a catalogue plan cannot be shared — it has to be the user's own work.",
     "plan.from_trainer": "A plan given by a trainer cannot be shared by the client.",
     "workout.log_date": "A workout can be logged for today or up to 14 days back.",
+    "workout.import_date": "An imported workout needs a real past date (not in the future, not before 2000).",
+    "workout.import_key": "Every imported workout needs its own key; a key may appear once in a call.",
+    "workout.import_limit": "The daily limit of imported workouts is reached. Carry on tomorrow — what is imported stays.",
     "id.invalid": "That id contains characters that are not allowed.",
     "exercise.unknown": "One of the exercise ids is not in the Hardly catalogue. Find the exercise with search_exercises and use the id it returns — never make one up.",
     "session.invalid_exercises": "One of the exercise ids is not in the Hardly catalogue, or there are too many exercises. Find each exercise with search_exercises.",
@@ -330,6 +333,24 @@ async def log_workout(
     except shape.BadInput as e:
         raise bad(e)
     return shape.workout_summary(await call(ctx, "POST", "/api/workouts", doc))
+
+
+@mcp.tool(title="Import workout history", annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
+async def import_workouts(
+    ctx: Context,
+    source: Annotated[str, Field(description="Short lowercase name of the app the history comes from, e.g. 'hevy' or 'strong'")],
+    workouts: Annotated[list[dict], Field(description="Up to 50 a call: [{key, date: YYYY-MM-DD, name?, notes?, exercises: [{exerciseId, sets: [{weightKg, reps, warmup?: bool}]}]}]. key = the workout's stable id in the source (or date + title): the same key sent again replaces that import, it never doubles it.")],
+) -> dict:
+    """Bring workouts from another app's history into Hardly, from any past day. Needs the "Import history" right.
+    Every exercise must be matched to a catalogue id (search_exercises) first — show the user the matches and what
+    cannot be matched (cardio, unknown exercises: leave those out and say so), and get a yes before importing.
+    Imported workouts count in history, records and statistics, not in leagues. Workouts done in Hardly are never changed."""
+    try:
+        body = shape.import_batch(source, workouts)
+    except shape.BadInput as e:
+        raise bad(e)
+    res = await call(ctx, "POST", "/api/workouts/import", body)
+    return {"created": res.get("created"), "replaced": res.get("replaced")}
 
 
 def _plan(name, rounds, mode, goal, level, description, plan_id=""):
