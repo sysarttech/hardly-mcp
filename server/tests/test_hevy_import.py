@@ -95,3 +95,16 @@ def test_a_file_that_is_not_a_hevy_export_or_has_an_unreadable_date_says_so():
 
 def test_the_script_ships_no_name_table_of_its_own():
     assert not (HERE / "hevy_names.json").exists()                                   # names are matched by Hardly, not here
+
+
+def test_rpe_in_the_export_makes_an_rir_workout_with_a_reserve_per_set():
+    def rpe_row(i, kg, reps, rpe, kind="normal"):
+        return f'"RPE day","{MON}","{MON}","","Squat (Barbell)",,"",{i},"{kind}",{kg},{reps},,,{rpe}\n'
+    text = HEAD + rpe_row(0, 40, 8, 5, "warmup") + rpe_row(1, 100, 5, 8) + rpe_row(2, 100, 5, 9.5) + rpe_row(3, 100, 4, 10) + rpe_row(4, 80, 8, 4) + rpe_row(5, 80, 8, "")
+    items, _ = hevy.convert(hevy.parse(text), MATCHES)
+    assert items[0]["byReserve"] is True
+    assert [s.get("reserve") for s in items[0]["exercises"][0]["sets"]] == [None, 2, 1, 0, 4, None]
+    body = shape.import_batch("hevy", items)
+    assert body["workouts"][0]["mode"] == "rir" and [s.get("rir") for s in body["workouts"][0]["exercises"][0]["sets"]] == [None, 2, 1, 0, 4, None]
+    plain, _ = hevy.convert(hevy.parse(CSV), MATCHES)
+    assert "byReserve" not in plain[0] and "mode" not in shape.import_batch("hevy", plain)["workouts"][0]

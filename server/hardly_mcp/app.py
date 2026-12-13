@@ -351,7 +351,7 @@ async def match_exercises(ctx: Context, names: Annotated[list[str], Field(min_le
 async def import_workouts(
     ctx: Context,
     source: Annotated[str, Field(description="Short lowercase name of the app the history comes from, e.g. 'hevy' or 'strong'")],
-    workouts: Annotated[list[dict], Field(description="Up to 50 a call: [{key, date: YYYY-MM-DD, name?, notes?, exercises: [{exerciseId, sets: [{weightKg, reps, warmup?: bool}]}]}]; a cardio exercise takes sets: [{durationSeconds, distanceKm?}]. key = the workout's stable id in the source (or date + title): the same key sent again replaces that import, it never doubles it.")],
+    workouts: Annotated[list[dict], Field(description="Up to 50 a call: [{key, date: YYYY-MM-DD, name?, notes?, exercises: [{exerciseId, sets: [{weightKg, reps, warmup?: bool}]}]}]; a cardio exercise takes sets: [{durationSeconds, distanceKm?}]; byReserve: true with reserve 0-4 per set when the source gave RPE / RIR (reserve = 10 - RPE). key = the workout's stable id in the source (or date + title): the same key sent again replaces that import, it never doubles it.")],
 ) -> dict:
     """Bring workouts from another app's history into Hardly, from any past day. Needs the "Import history" right.
     Every exercise must be matched to a catalogue id (match_exercises, then search_exercises) first — show the user the matches and what

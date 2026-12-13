@@ -6,6 +6,12 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.7.2 — 2026-12-13
+
+Added:
+- `import_workouts`: a workout may carry `byReserve: true` with `reserve` 0-4 on its sets — it is then stored as an
+  RIR workout. The Hevy reader does this by itself when the export has RPE (reserve = 10 − RPE, halves up).
+
 ## 0.7.1 — 2026-12-13
 
 Added:

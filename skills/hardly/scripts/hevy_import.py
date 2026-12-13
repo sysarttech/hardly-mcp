@@ -73,7 +73,7 @@ def parse(text: str) -> list[dict]:
         last["index"] = index if index is not None else last["index"] + 1
         kg = _num(r.get("weight_lbs") if pounds else r.get("weight_kg"))
         last["sets"].append({"type": (r.get("set_type") or "normal").strip().lower(), "kg": None if kg is None else round(kg * LB, 2) if pounds else kg,
-                             "reps": _num(r.get("reps")), "seconds": _num(r.get("duration_seconds")), "km": _num(r.get("distance_km"))})
+                             "reps": _num(r.get("reps")), "seconds": _num(r.get("duration_seconds")), "km": _num(r.get("distance_km")), "rpe": _num(r.get("rpe"))})
     return sorted(workouts.values(), key=lambda w: w["start"])
 
 
@@ -102,7 +102,7 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
     bump = lambda box, name, n=1: box.__setitem__(name, box.get(name, 0) + n)  # noqa: E731
     items = []
     for w in workouts:
-        day, notes, out = w["start"].date().isoformat(), [], []
+        day, notes, out, by_reserve = w["start"].date().isoformat(), [], [], False
         for e in w["exercises"]:
             n = len(e["sets"])
             report["sets"] += n
@@ -131,7 +131,11 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
                     continue
                 if kg is None and not hold:
                     bump(report["noWeight"], e["name"])               # imported as bodyweight (0 kg) — worth a look
-                sets.append({"weightKg": float(kg or 0), "reps": int(reps), **({"warmup": True} if s["type"] == "warmup" else {})})
+                # Hevy gave an RPE: the set carries the reserve (10 - RPE, halves up, 0-4) and the workout is an RIR workout
+                rpe = s.get("rpe") if s["type"] != "warmup" else None
+                rir = max(0, min(4, int(10 - rpe + 0.5))) if rpe is not None and 1 <= rpe <= 10 else None
+                by_reserve = by_reserve or rir is not None
+                sets.append({"weightKg": float(kg or 0), "reps": int(reps), **({"warmup": True} if s["type"] == "warmup" else {}), **({"reserve": rir} if rir is not None else {})})
             if sets:
                 out.append({"exerciseId": ex_id, "sets": sets})
                 report["importedSets"] += len(sets)
@@ -142,7 +146,7 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
             continue
         key = f"hevy-{w['start']:%Y%m%d%H%M}-{hashlib.sha1(w['title'].encode()).hexdigest()[:8]}"
         items.append({"key": key, "date": day, **({"name": w["title"][:80]} if w["title"] else {}),
-                      **({"notes": "\n".join(notes)[:1000]} if notes else {}), "exercises": out})
+                      **({"notes": "\n".join(notes)[:1000]} if notes else {}), **({"byReserve": True} if by_reserve else {}), "exercises": out})
         report["importedWorkouts"] += 1
     return items, report
 

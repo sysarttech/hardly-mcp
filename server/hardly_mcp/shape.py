@@ -257,12 +257,12 @@ def import_batch(source: str, workouts: list[dict]) -> dict:
             raise BadInput(f"the key {key!r} is there twice — one workout, one key")
         seen.add(key)
         try:
-            doc = logged_workout(w.get("date"), w.get("exercises") or [], w.get("name"))
+            doc = logged_workout(w.get("date"), w.get("exercises") or [], w.get("name"), bool(w.get("byReserve")))
         except BadInput as e:
             raise BadInput(f"workout {key!r}: {e}")
         notes = w.get("notes")
         out.append({"key": key, "date": doc["date"], **({"name": doc["name"]} if doc.get("name") else {}),
-                    **({"notes": str(notes)[:1000]} if notes else {}), "exercises": doc["exercises"]})
+                    **({"notes": str(notes)[:1000]} if notes else {}), **({"mode": "rir"} if doc.get("mode") == "rir" else {}), "exercises": doc["exercises"]})
     return {"source": source, "workouts": out}
 
 
