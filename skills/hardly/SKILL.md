@@ -5,7 +5,7 @@ description: Work with the user's Hardly (hardly.fit) strength-training account 
 
 # Hardly
 
-Skill version: 0.7.0. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
+Skill version: 0.7.1. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
 that the Hardly plugin has an update (`updatePlugin` in the same answer holds the commands) and carry on. The server
 itself is always current, but an assistant may hold an older list of its tools: Claude Code reads the tool list when
 a session starts and keeps it until the session is restarted. So after an update the user restarts the session; until
@@ -66,7 +66,10 @@ Read the summary back so the user can check it. It appears in their history mark
 
 **Cardio** (exercises of category `cardio`: running, walking, treadmill, cycling, rowing machine, elliptical, stairs,
 jump rope, swimming) is logged as blocks, not sets: `sets: [{durationSeconds: 1500, distanceKm: 4.2}]` — the distance is
-optional, never guess it. Cardio counts in no score, volume or record and cannot be part of a plan.
+optional, never guess it. Cardio counts in no score, volume or record. In a plan a cardio exercise is one block:
+`{exerciseId, cardio: true, targetSeconds: 1800, targetHr: 140}` — goal time and target heart rate are both optional
+(the app shows the heart rate as in target within 5 %); it takes no sets, reps, weight or reserve, in either plan mode.
+Ask the user for a target heart rate rather than deriving one from their age.
 
 ## Importing a history from another app
 

@@ -226,3 +226,26 @@ def test_a_cardio_block_is_logged_with_time_and_distance_and_nothing_else():
     for bad in ({"durationSeconds": 0}, {"durationSeconds": 600, "distanceKm": 0}, {"durationSeconds": 600, "reps": 5}, {"durationSeconds": 600, "weightKg": 0}):
         with pytest.raises(BadInput):
             logged_workout("2026-12-13", [{"exerciseId": "ex-running", "sets": [bad]}], None)
+
+
+def test_a_plan_takes_a_cardio_block_with_a_goal_time_and_heart_rate():
+    days = [{"name": "A", "exercises": [{"exerciseId": "ex-squat", "sets": 3, "reps": "5", "percentOf1rm": 80},
+                                         {"exerciseId": "ex-running", "cardio": True, "targetSeconds": 1800, "targetHr": 140, "restSeconds": 60, "notes": "easy"}]}]
+    for mode in ("weight", "rir"):
+        strength = dict(days[0]["exercises"][0]) if mode == "weight" else {"exerciseId": "ex-squat", "sets": 3, "reps": "5", "reserve": 2}
+        doc = plan_document("P", [[{"name": "A", "exercises": [strength, days[0]["exercises"][1]]}]], mode, "strength", "beginner", None)
+        run = doc["weeks"][0]["days"][0]["exercises"][1]
+        assert run == {"exerciseId": "ex-running", "order": 1, "targetSets": 1, "weightMode": "absolute", "targetWeight": 0, "restSeconds": 60,
+                       "cardio": True, "targetSeconds": 1800, "targetHr": 140, "notes": "easy"}
+    bare = plan_document("P", [[{"name": "A", "exercises": [{"exerciseId": "ex-walking", "cardio": True}]}]], "weight", "conditioning", "beginner", None)
+    assert bare["weeks"][0]["days"][0]["exercises"][0] == {"exerciseId": "ex-walking", "order": 0, "targetSets": 1, "weightMode": "absolute", "targetWeight": 0, "restSeconds": 120, "cardio": True}
+
+
+@pytest.mark.parametrize("bad", [
+    {"cardio": True, "sets": 3}, {"cardio": True, "reps": "5"}, {"cardio": True, "weightKg": 0}, {"cardio": True, "percentOf1rm": 60}, {"cardio": True, "reserve": 2},
+    {"cardio": True, "targetSeconds": 30}, {"cardio": True, "targetSeconds": 30000}, {"cardio": True, "targetHr": 20}, {"cardio": True, "targetHr": 300},
+    {"cardio": "yes"}, {"sets": 3, "reps": "5", "weightKg": 20, "targetSeconds": 600}, {"sets": 3, "reps": "5", "weightKg": 20, "targetHr": 140},
+])
+def test_a_cardio_block_in_a_plan_takes_only_its_own_fields(bad):
+    with pytest.raises(BadInput):
+        plan_document("P", [[{"name": "A", "exercises": [{"exerciseId": "ex-running", **bad}]}]], "weight", "strength", "beginner", None)

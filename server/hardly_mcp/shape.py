@@ -271,6 +271,39 @@ GOALS = ("strength", "hypertrophy", "conditioning")
 LEVELS = ("beginner", "intermediate", "advanced")
 
 
+CARDIO_FIELDS = {"exerciseId", "cardio", "targetSeconds", "targetHr", "restSeconds", "notes"}
+
+
+def _cardio_in_plan(e: dict, order: int, day: str) -> dict:
+    """A cardio exercise in a plan: one block. Its prescription is an optional goal time and target heart rate —
+    no sets, reps, weight or reserve, whatever the plan's mode."""
+    where = f"{e.get('exerciseId') or '?'} on day '{day}'"
+    if e.get("cardio") is not True or not e.get("exerciseId"):
+        raise BadInput(f"targetSeconds / targetHr belong to a cardio exercise: give exerciseId and cardio: true — wrong for {where}")
+    unknown = sorted(set(e) - CARDIO_FIELDS)
+    if unknown:
+        raise BadInput(f"a cardio exercise takes only {sorted(CARDIO_FIELDS)} — remove {unknown} for {where}")
+    rest = e.get("restSeconds")
+    if rest is None:
+        rest = 120
+    elif isinstance(rest, bool) or not isinstance(rest, int) or not 0 <= rest <= 3600:
+        raise BadInput(f"restSeconds is a whole number 0-3600 — wrong for {where}")
+    x = {"exerciseId": e["exerciseId"], "order": order, "targetSets": 1, "weightMode": "absolute", "targetWeight": 0, "restSeconds": rest, "cardio": True}
+    for field, low, high in (("targetSeconds", 60, 21600), ("targetHr", 40, 230)):
+        v = e.get(field)
+        if v is None:
+            continue
+        if isinstance(v, bool) or not isinstance(v, int) or not low <= v <= high:
+            raise BadInput(f"{field} is a whole number {low}-{high} (leave it out for no goal) — wrong for {where}")
+        x[field] = v
+    if e.get("notes") is not None:
+        if not isinstance(e["notes"], str) or len(e["notes"]) > 1000:
+            raise BadInput(f"notes is text of at most 1000 characters — wrong for {where}")
+        if e["notes"].strip():
+            x["notes"] = e["notes"]
+    return x
+
+
 def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, level: str, description: str | None, plan_id: str = "") -> dict:
     """A plan as the API stores it. rounds = list of rounds, a round = list of days, a day = {name, rest?, exercises:[…]}."""
     if mode not in ("weight", "rir"):
@@ -290,6 +323,9 @@ def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, lev
                 continue
             exs = []
             for order, e in enumerate(d.get("exercises") or []):
+                if e.get("cardio") is not None or e.get("targetSeconds") is not None or e.get("targetHr") is not None:
+                    exs.append(_cardio_in_plan(e, order, d.get("name") or "?"))
+                    continue
                 sets, reps = e.get("sets"), str(e.get("reps") or "").strip()
                 if not e.get("exerciseId") or not isinstance(sets, int) or not 1 <= sets <= 50 or not reps_ok(reps):
                     raise BadInput("every exercise needs exerciseId, sets (1-50) and reps ('5' or a range such as '8-12', 1-200)")

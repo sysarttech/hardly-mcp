@@ -6,6 +6,13 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.7.1 — 2026-12-13
+
+Added:
+- Cardio in plans: in `create_plan` and `update_plan` a cardio exercise is
+  `{exerciseId, cardio: true, targetSeconds?, targetHr?, restSeconds?, notes?}` — one block with an optional goal time
+  and target heart rate, in a weight plan and an RIR plan alike. It takes no sets, reps, weight or reserve.
+
 ## 0.7.0 — 2026-12-13
 
 Added:

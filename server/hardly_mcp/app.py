@@ -151,6 +151,7 @@ HINTS = {
     "plan.share_limit": "The sharing limit is reached (2 plans a day, 7 a week). Try later.",
     "plan.share_blocked": "This account may not share plans.",
     "plan.not_shareable": "An unchanged copy of a catalogue plan cannot be shared — it has to be the user's own work.",
+    "plan.cardio": "A cardio exercise goes into a plan as {exerciseId, cardio: true, targetSeconds?, targetHr?} — and only cardio exercises may carry cardio: true.",
     "plan.from_trainer": "A plan given by a trainer cannot be shared by the client.",
     "workout.log_date": "A workout can be logged for today or up to 14 days back.",
     "workout.import_date": "An imported workout needs a real past date (not in the future, not before 2000).",
@@ -377,6 +378,7 @@ PLAN_ROUNDS = ("A list of rounds; a round is a list of days (usually 7, at most 
                "Weight plan: exactly one of percentOf1rm (20-110) or weightKg (0-1000; 0 = bodyweight), optionally reserve (0-4) as a hint; "
                "a rep range is kept as written but the workout runs with its lower number. "
                "RIR plan: reserve (0-4, 2 when left out) and no weight. "
+               "Cardio exercise, either mode: only {exerciseId, cardio: true, targetSeconds?: 60-21600, targetHr?: 40-230, restSeconds?, notes?}. "
                "Nothing is guessed: an unknown field, both weight rules at once or a value out of range is refused with the exercise named. "
                "get_plan shows the stored names — send targetSets as sets, targetReps as reps, targetPercent as percentOf1rm, targetWeight as weightKg, targetRir as reserve.")
 
