@@ -206,6 +206,19 @@ def logged_workout(date: str, exercises: list[dict], name: str | None, by_reserv
             raise BadInput("every exercise needs exerciseId (from search_exercises) and at least one set")
         rows = []
         for n, s in enumerate(sets, 1):
+            secs = s.get("durationSeconds")
+            if secs is not None:
+                # a cardio block: time and, when known, distance — no weight, no reps
+                km = s.get("distanceKm")
+                if isinstance(secs, bool) or not isinstance(secs, (int, float)) or not 1 <= secs <= 86400:
+                    raise BadInput(f"durationSeconds must be 1-86400 — wrong in block {n} of {e['exerciseId']}")
+                if km is not None and (isinstance(km, bool) or not isinstance(km, (int, float)) or not 0 < km <= 1000):
+                    raise BadInput(f"distanceKm must be above 0 and at most 1000 (leave it out when unknown) — wrong in block {n} of {e['exerciseId']}")
+                if s.get("reps") is not None or s.get("weightKg") is not None:
+                    raise BadInput(f"a cardio block has durationSeconds (and distanceKm), not weightKg or reps — block {n} of {e['exerciseId']}")
+                rows.append({"setNumber": n, "type": "working", "cardio": True, "weight": 0.0, "reps": 0, "duration": float(round(secs)),
+                             **({"distance": round(float(km), 3)} if km is not None else {}), "completed": True})
+                continue
             reps, kg, warm = s.get("reps"), s.get("weightKg"), bool(s.get("warmup"))
             # a weight that was not given is not zero: zero means "bodyweight only" and has to be said
             if isinstance(kg, bool) or not isinstance(kg, (int, float)) or kg < 0 or kg > 1000:

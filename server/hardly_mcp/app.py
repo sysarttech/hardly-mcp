@@ -322,7 +322,7 @@ async def list_saved_sessions(ctx: Context) -> dict:
 async def log_workout(
     ctx: Context,
     date: Annotated[str, Field(description="The day it happened in the user's own time zone, YYYY-MM-DD — today or up to 14 days back (Hardly decides; ask the user for the date rather than assuming today)")],
-    exercises: Annotated[list[dict], Field(description="[{exerciseId, sets: [{weightKg, reps, warmup?: bool, reserve?: 0-4}]}]. weightKg and reps are required in every set; write weightKg 0 for a bodyweight-only set — a set without a weight is refused, not logged as zero. exerciseId comes from search_exercises.")],
+    exercises: Annotated[list[dict], Field(description="[{exerciseId, sets: [{weightKg, reps, warmup?: bool, reserve?: 0-4}]}]. A cardio exercise (category cardio in search_exercises) takes blocks instead: sets: [{durationSeconds, distanceKm?}]. weightKg and reps are required in every set; write weightKg 0 for a bodyweight-only set — a set without a weight is refused, not logged as zero. exerciseId comes from search_exercises.")],
     name: Annotated[str | None, Field(max_length=80)] = None,
     by_reserve: Annotated[bool, Field(description="True if the user trained by reps in reserve (RIR) and gave a reserve per set")] = False,
 ) -> dict:
@@ -339,16 +339,18 @@ async def log_workout(
 async def match_exercises(ctx: Context, names: Annotated[list[str], Field(min_length=1, max_length=300, description="Exercise names as another app writes them, e.g. 'Bench Press (Dumbbell)'")]) -> dict:
     """Which Hardly exercises are these names from another app? For each: exerciseId when the name matches the catalogue
     (or the user paired it before in the Hardly app), otherwise suggestions to show the user — a suggestion is never a
-    match: the equipment or the movement differs. Use before import_workouts."""
+    match: the equipment or the movement differs. `cardio: true` marks an exercise logged by time and distance.
+    Use before import_workouts."""
     res = await call(ctx, "POST", "/api/exercises/match", {"names": names})
-    return {"matches": [{"name": m.get("name"), "exerciseId": m.get("exerciseId"), "how": m.get("how"), "suggestions": m.get("suggestions") or []} for m in res]}
+    return {"matches": [{"name": m.get("name"), "exerciseId": m.get("exerciseId"), "how": m.get("how"), "suggestions": m.get("suggestions") or [],
+                         **({"cardio": True} if m.get("cardio") else {})} for m in res]}
 
 
 @mcp.tool(title="Import workout history", annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 async def import_workouts(
     ctx: Context,
     source: Annotated[str, Field(description="Short lowercase name of the app the history comes from, e.g. 'hevy' or 'strong'")],
-    workouts: Annotated[list[dict], Field(description="Up to 50 a call: [{key, date: YYYY-MM-DD, name?, notes?, exercises: [{exerciseId, sets: [{weightKg, reps, warmup?: bool}]}]}]. key = the workout's stable id in the source (or date + title): the same key sent again replaces that import, it never doubles it.")],
+    workouts: Annotated[list[dict], Field(description="Up to 50 a call: [{key, date: YYYY-MM-DD, name?, notes?, exercises: [{exerciseId, sets: [{weightKg, reps, warmup?: bool}]}]}]; a cardio exercise takes sets: [{durationSeconds, distanceKm?}]. key = the workout's stable id in the source (or date + title): the same key sent again replaces that import, it never doubles it.")],
 ) -> dict:
     """Bring workouts from another app's history into Hardly, from any past day. Needs the "Import history" right.
     Every exercise must be matched to a catalogue id (match_exercises, then search_exercises) first — show the user the matches and what

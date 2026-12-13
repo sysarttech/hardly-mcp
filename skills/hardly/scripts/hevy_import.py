@@ -11,7 +11,8 @@ oldest first. Nothing is sent anywhere by this script.
 
 Only what Hardly matched by name (or the user paired before) goes in. For the rest the answer carries suggestions:
 show them to the user, and put what they confirm into --map: {"Hevy name": "ex-id"} (null = leave this exercise out).
-Timed sets go in only for holds (plank, dead hang ...), as seconds = reps. Only the standard library is used."""
+Timed sets go in for cardio exercises (time and distance) and for holds (plank, dead hang ...: seconds = reps).
+Only the standard library is used."""
 from __future__ import annotations
 
 import argparse
@@ -72,7 +73,7 @@ def parse(text: str) -> list[dict]:
         last["index"] = index if index is not None else last["index"] + 1
         kg = _num(r.get("weight_lbs") if pounds else r.get("weight_kg"))
         last["sets"].append({"type": (r.get("set_type") or "normal").strip().lower(), "kg": None if kg is None else round(kg * LB, 2) if pounds else kg,
-                             "reps": _num(r.get("reps")), "seconds": _num(r.get("duration_seconds"))})
+                             "reps": _num(r.get("reps")), "seconds": _num(r.get("duration_seconds")), "km": _num(r.get("distance_km"))})
     return sorted(workouts.values(), key=lambda w: w["start"])
 
 
@@ -94,6 +95,7 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
     Nothing is guessed: a name without an exercise is counted and left out, with Hardly's suggestions beside it."""
     extra = extra or {}
     found = {m["name"]: m for m in matches}
+    extra_cardio = {m["exerciseId"] for m in matches if m.get("cardio") and m.get("exerciseId")}     # a --map pair onto a cardio exercise
     ids = {name: (extra[name] if name in extra else (found.get(name) or {}).get("exerciseId")) for name in {e["name"] for w in workouts for e in w["exercises"]}}
     report = {"workouts": len(workouts), "importedWorkouts": 0, "sets": 0, "importedSets": 0, "skippedWorkouts": [],
               "unmatched": {}, "noWeight": {}, "skippedSets": {}}
@@ -110,6 +112,17 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
                 box["sets"] += n
                 continue
             hold, sets = ex_id in HOLDS, []
+            if (found.get(e["name"]) or {}).get("cardio") or ex_id in extra_cardio:
+                # cardio: every row with a time is one block (seconds, and kilometres when Hevy has them)
+                for s in e["sets"]:
+                    if s["seconds"] and 0 < s["seconds"] <= 86400:
+                        sets.append({"durationSeconds": int(round(s["seconds"])), **({"distanceKm": round(s["km"], 3)} if s.get("km") and 0 < s["km"] <= 1000 else {})})
+                    else:
+                        bump(report["skippedSets"], e["name"])
+                if sets:
+                    out.append({"exerciseId": ex_id, "sets": sets})
+                    report["importedSets"] += len(sets)
+                continue
             for s in e["sets"]:
                 reps = s["reps"] if s["reps"] else (s["seconds"] if hold else None)
                 kg = s["kg"]

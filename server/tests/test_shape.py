@@ -216,3 +216,13 @@ def test_a_bad_import_batch_is_refused_with_the_reason(source, items, says):
     with pytest.raises(shape.BadInput) as e:
         shape.import_batch(source, items)
     assert says in str(e.value)
+
+
+def test_a_cardio_block_is_logged_with_time_and_distance_and_nothing_else():
+    doc = logged_workout("2026-12-13", [{"exerciseId": "ex-running", "sets": [{"durationSeconds": 752, "distanceKm": 2.4}, {"durationSeconds": 300}]}], "Run")
+    a, b = doc["exercises"][0]["sets"]
+    assert a == {"setNumber": 1, "type": "working", "cardio": True, "weight": 0.0, "reps": 0, "duration": 752.0, "distance": 2.4, "completed": True}
+    assert "distance" not in b and b["duration"] == 300.0
+    for bad in ({"durationSeconds": 0}, {"durationSeconds": 600, "distanceKm": 0}, {"durationSeconds": 600, "reps": 5}, {"durationSeconds": 600, "weightKg": 0}):
+        with pytest.raises(BadInput):
+            logged_workout("2026-12-13", [{"exerciseId": "ex-running", "sets": [bad]}], None)

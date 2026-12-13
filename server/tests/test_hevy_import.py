@@ -18,7 +18,7 @@ MATCHES = [{"name": "Squat (Barbell)", "exerciseId": "ex-squat", "how": "exact",
            {"name": "Pull Up", "exerciseId": "ex-pull-up", "how": "exact", "suggestions": []},
            {"name": "Plank", "exerciseId": "ex-plank", "how": "exact", "suggestions": []},
            {"name": "Bent Over Row (Dumbbell)", "exerciseId": None, "how": None, "suggestions": ["ex-dumbbell-row"]},
-           {"name": "Running", "exerciseId": None, "how": None, "suggestions": []}]
+           {"name": "Running", "exerciseId": "ex-running", "how": "exact", "suggestions": [], "cardio": True}]
 
 
 def row(title, start, exercise, i, kind="normal", kg="", reps="", km="", secs="", note=""):
@@ -49,18 +49,19 @@ def test_rows_become_workouts_oldest_first_in_the_shape_the_tool_takes():
     assert [w["date"] for w in items] == ["2026-10-12", "2026-10-14"]
     mon = items[0]
     assert mon["name"] == "pondelok ☀️" and mon["key"].startswith("hevy-202610121026-") and mon["notes"] == "Squat (Barbell): belt"
-    assert [e["exerciseId"] for e in mon["exercises"]] == ["ex-squat", "ex-pull-up", "ex-plank", "ex-squat"]   # the second squat block stays its own
+    assert [e["exerciseId"] for e in mon["exercises"]] == ["ex-squat", "ex-pull-up", "ex-plank", "ex-running", "ex-squat"]   # the second squat block stays its own
     assert mon["exercises"][0]["sets"] == [{"weightKg": 20.0, "reps": 8, "warmup": True}, {"weightKg": 62.5, "reps": 5}]
     assert mon["exercises"][1]["sets"] == [{"weightKg": 0.0, "reps": 7}]            # no weight in Hevy = bodyweight
     assert mon["exercises"][2]["sets"] == [{"weightKg": 0.0, "reps": 45}]           # a hold: seconds as reps
-    assert mon["exercises"][3]["sets"] == [{"weightKg": 60.0, "reps": 12}]          # a set to failure is still a done set
+    assert mon["exercises"][3]["sets"] == [{"durationSeconds": 600, "distanceKm": 2.0}]   # cardio: a block with time and distance
+    assert mon["exercises"][4]["sets"] == [{"weightKg": 60.0, "reps": 12}]          # a set to failure is still a done set
     shape.import_batch("hevy", items)                                                # and the server-side shaping accepts it
 
 
 def test_the_report_names_everything_left_out_with_hardlys_suggestions():
     _, r = hevy.convert(hevy.parse(CSV), MATCHES)
-    assert r["workouts"] == 2 and r["importedWorkouts"] == 2 and r["sets"] == 9 and r["importedSets"] == 6
-    assert r["unmatched"] == {"Zercher Carry": {"sets": 1, "suggestions": []}, "Running": {"sets": 1, "suggestions": []},
+    assert r["workouts"] == 2 and r["importedWorkouts"] == 2 and r["sets"] == 9 and r["importedSets"] == 7
+    assert r["unmatched"] == {"Zercher Carry": {"sets": 1, "suggestions": []},
                               "Bent Over Row (Dumbbell)": {"sets": 1, "suggestions": ["ex-dumbbell-row"]}}
     assert r["noWeight"] == {"Pull Up": 1}
 

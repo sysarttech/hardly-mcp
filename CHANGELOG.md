@@ -6,6 +6,14 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.7.0 — 2026-12-13
+
+Added:
+- Cardio. Hardly's catalogue has cardio exercises (running, walking, treadmill, cycling, rowing machine…). In
+  `log_workout` and `import_workouts` such an exercise takes blocks instead of sets: `{durationSeconds, distanceKm?}`.
+  `match_exercises` marks them with `cardio: true`, and the Hevy reader imports their rows with time and distance.
+  Cardio counts in no score, volume, record or league, and cannot be put into a plan.
+
 ## 0.6.0 — 2026-12-13
 
 Added:

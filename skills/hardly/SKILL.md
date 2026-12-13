@@ -5,7 +5,7 @@ description: Work with the user's Hardly (hardly.fit) strength-training account 
 
 # Hardly
 
-Skill version: 0.6.0. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
+Skill version: 0.7.0. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
 that the Hardly plugin has an update (`updatePlugin` in the same answer holds the commands) and carry on. The server
 itself is always current, but an assistant may hold an older list of its tools: Claude Code reads the tool list when
 a session starts and keeps it until the session is restarted. So after an update the user restarts the session; until
@@ -63,6 +63,10 @@ you know: the day, each exercise (resolved to an id), and for each set the weigh
 missing number. Every set needs both `weightKg` and `reps`: a set without a weight is refused, never logged as zero, so ask. Warm-up sets go in with `warmup: true`; bodyweight-only sets use `weightKg: 0`. The date is the user's own day — ask for it; Hardly decides whether it is within the 14 days. If the user trained
 by reps in reserve and told you the reserve per set, pass `by_reserve: true` and `reserve` (0–4, 4 = four or more).
 Read the summary back so the user can check it. It appears in their history marked as logged afterwards.
+
+**Cardio** (exercises of category `cardio`: running, walking, treadmill, cycling, rowing machine, elliptical, stairs,
+jump rope, swimming) is logged as blocks, not sets: `sets: [{durationSeconds: 1500, distanceKm: 4.2}]` — the distance is
+optional, never guess it. Cardio counts in no score, volume or record and cannot be part of a plan.
 
 ## Importing a history from another app
 
