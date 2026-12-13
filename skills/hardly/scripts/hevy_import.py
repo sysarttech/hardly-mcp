@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
 """Read a Hevy export (CSV, one row per set) and turn it into batches for the Hardly tool `import_workouts`.
 
-    python3 hevy_import.py hevy_workouts.csv [--out hardly-import] [--map extra.json] [--accept-near]
+    1.  python3 hevy_import.py workouts.csv                      -> <out>/names.json: the exercise names in the file
+    2.  ask Hardly which exercises they are: the tool `match_exercises` with those names; save its answer as a file
+    3.  python3 hevy_import.py workouts.csv --matches answer.json [--map pairs.json]
+                                                                 -> <out>/report.json and <out>/batch-001.json ...
 
-Writes <out>/report.json (what goes in, what is left out and why) and <out>/batch-001.json ... (up to 50 workouts
-each, oldest first; the content of a file is the `workouts` argument, `source` is "hevy"). Nothing is sent anywhere.
+A batch file is the `workouts` argument of one `import_workouts` call (`source` is "hevy"), up to 50 workouts,
+oldest first. Nothing is sent anywhere by this script.
 
-Exercise names are matched through hevy_names.json beside this file: an exact match is imported, a "near" match
-(same movement, other implement or support) only with --accept-near, cardio and unknown names never.
---map adds or overrides matches: {"Hevy name": "ex-id"} (null = leave this exercise out).
-Only the standard library is used."""
+Only what Hardly matched by name (or the user paired before) goes in. For the rest the answer carries suggestions:
+show them to the user, and put what they confirm into --map: {"Hevy name": "ex-id"} (null = leave this exercise out).
+Timed sets go in only for holds (plank, dead hang ...), as seconds = reps. Only the standard library is used."""
 from __future__ import annotations
 
 import argparse
@@ -74,28 +76,27 @@ def parse(text: str) -> list[dict]:
     return sorted(workouts.values(), key=lambda w: w["start"])
 
 
-def _match(name: str, names: dict, extra: dict, accept_near: bool) -> tuple[str, str | None, bool]:
-    """(kind, exercise id, hold) — kind is 'id', 'near', 'cardio' or 'unmatched'."""
-    if name in extra:
-        return ("id", extra[name], False) if extra[name] else ("unmatched", None, False)
-    to = names.get(name)
-    if isinstance(to, str):
-        return "id", to, False
-    if isinstance(to, dict):
-        if to.get("cardio"):
-            return "cardio", None, False
-        if to.get("id"):
-            return "id", to["id"], bool(to.get("hold"))
-        if to.get("near"):
-            return ("id" if accept_near else "near"), to["near"], bool(to.get("hold"))
-    return "unmatched", None, False
+HOLDS = {"ex-plank", "ex-side-plank", "ex-dead-hang", "ex-hollow-hold"}     # timed sets of these go in as seconds = reps
 
 
-def convert(workouts: list[dict], names: dict, accept_near: bool = False, extra: dict | None = None) -> tuple[list[dict], dict]:
-    """Hevy workouts -> (items for import_workouts, report). Nothing is guessed: what has no match is counted and left out."""
+def names(workouts: list[dict]) -> list[dict]:
+    """The exercise names in the file, most sets first: [{name, sets}] — what to ask `match_exercises` about."""
+    seen: dict[str, int] = {}
+    for w in workouts:
+        for e in w["exercises"]:
+            seen[e["name"]] = seen.get(e["name"], 0) + len(e["sets"])
+    return [{"name": n, "sets": k} for n, k in sorted(seen.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
+def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None) -> tuple[list[dict], dict]:
+    """Hevy workouts -> (items for import_workouts, report). `matches` is the answer of `match_exercises`
+    ([{name, exerciseId, suggestions}]); `extra` are pairs the user confirmed ({name: id | None}) and win.
+    Nothing is guessed: a name without an exercise is counted and left out, with Hardly's suggestions beside it."""
     extra = extra or {}
+    found = {m["name"]: m for m in matches}
+    ids = {name: (extra[name] if name in extra else (found.get(name) or {}).get("exerciseId")) for name in {e["name"] for w in workouts for e in w["exercises"]}}
     report = {"workouts": len(workouts), "importedWorkouts": 0, "sets": 0, "importedSets": 0, "skippedWorkouts": [],
-              "unmatched": {}, "near": {}, "cardio": {}, "noWeight": {}, "skippedSets": {}}
+              "unmatched": {}, "noWeight": {}, "skippedSets": {}}
     bump = lambda box, name, n=1: box.__setitem__(name, box.get(name, 0) + n)  # noqa: E731
     items = []
     for w in workouts:
@@ -103,15 +104,12 @@ def convert(workouts: list[dict], names: dict, accept_near: bool = False, extra:
         for e in w["exercises"]:
             n = len(e["sets"])
             report["sets"] += n
-            kind, ex_id, hold = _match(e["name"], names, extra, accept_near)
-            if kind == "near":
-                box = report["near"].setdefault(e["name"], {"id": ex_id, "sets": 0})
+            ex_id = ids.get(e["name"])
+            if not ex_id:
+                box = report["unmatched"].setdefault(e["name"], {"sets": 0, "suggestions": (found.get(e["name"]) or {}).get("suggestions") or []})
                 box["sets"] += n
                 continue
-            if kind != "id":
-                bump(report[kind], e["name"], n)
-                continue
-            sets = []
+            hold, sets = ex_id in HOLDS, []
             for s in e["sets"]:
                 reps = s["reps"] if s["reps"] else (s["seconds"] if hold else None)
                 kg = s["kg"]
@@ -140,18 +138,27 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Hevy export -> batches for Hardly's import_workouts")
     ap.add_argument("csv")
     ap.add_argument("--out", default="hardly-import")
-    ap.add_argument("--map", help='JSON file {"Hevy name": "ex-id" | null} with matches confirmed by the user')
-    ap.add_argument("--accept-near", action="store_true", help="import the near matches too")
+    ap.add_argument("--matches", help="the answer of the Hardly tool match_exercises, saved as JSON")
+    ap.add_argument("--map", help='JSON file {"Hevy name": "ex-id" | null} with pairs confirmed by the user')
     a = ap.parse_args(argv)
-    names = json.loads((Path(__file__).with_name("hevy_names.json")).read_text(encoding="utf-8"))
-    extra = json.loads(Path(a.map).read_text(encoding="utf-8")) if a.map else {}
     try:
-        items, report = convert(parse(Path(a.csv).read_text(encoding="utf-8")), names, a.accept_near, extra)
+        workouts = parse(Path(a.csv).read_text(encoding="utf-8"))
     except NotHevy as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    if not a.matches:
+        listed = names(workouts)
+        (out / "names.json").write_text(json.dumps([n["name"] for n in listed], ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"{len(workouts)} workouts, {len(listed)} different exercises. Names written to {out}/names.json.")
+        print("Next: call the Hardly tool match_exercises with those names, save its answer to a file and run again with --matches <file>.")
+        return 0
+    matches = json.loads(Path(a.matches).read_text(encoding="utf-8"))
+    if isinstance(matches, dict):
+        matches = matches.get("matches") or []
+    extra = json.loads(Path(a.map).read_text(encoding="utf-8")) if a.map else {}
+    items, report = convert(workouts, matches, extra)
     for old in out.glob("batch-*.json"):
         old.unlink()
     files = []
@@ -161,12 +168,15 @@ def main(argv: list[str] | None = None) -> int:
         files.append(f.name)
     (out / "report.json").write_text(json.dumps({**report, "source": "hevy", "batches": files}, ensure_ascii=False, indent=1), encoding="utf-8")
     print(f"{report['importedWorkouts']} of {report['workouts']} workouts, {report['importedSets']} of {report['sets']} sets -> {len(files)} batch file(s) in {out}/")
-    for title, key in (("No match (left out)", "unmatched"), ("Near match (left out; --accept-near or --map)", "near"), ("Cardio (left out)", "cardio"),
-                       ("No weight in Hevy -> imported as bodyweight, 0 kg", "noWeight"), ("Sets left out (timed, no reps, out of range)", "skippedSets")):
+    if report["unmatched"]:
+        print("\nNo exercise (left out; ask the user, then --map):")
+        for name, v in sorted(report["unmatched"].items(), key=lambda kv: -kv[1]["sets"]):
+            print(f"  {name}: {v['sets']} sets" + (f" - suggestions: {', '.join(v['suggestions'])}" if v["suggestions"] else ""))
+    for title, key in (("No weight in Hevy -> imported as bodyweight, 0 kg", "noWeight"), ("Sets left out (timed, no reps, out of range)", "skippedSets")):
         if report[key]:
             print(f"\n{title}:")
-            for name, v in sorted(report[key].items(), key=lambda kv: -(kv[1]["sets"] if isinstance(kv[1], dict) else kv[1])):
-                print(f"  {name}: {v['sets']} sets -> {v['id']}" if isinstance(v, dict) else f"  {name}: {v} sets")
+            for name, v in sorted(report[key].items(), key=lambda kv: -kv[1]):
+                print(f"  {name}: {v} sets")
     return 0
 
 

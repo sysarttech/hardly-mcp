@@ -223,6 +223,7 @@ The assistant starts nothing in the app for you: a plan it creates waits in *Pla
 |---|---|
 | `log_workout` | records a workout that already happened (today or up to 14 days back) |
 | `import_workouts` | brings workouts from another app's history, any past day, up to 50 a call; the same key sent again replaces that import. For a Hevy export there is a reader that prepares the batches and a report: [`skills/hardly/scripts/hevy_import.py`](skills/hardly/scripts/hevy_import.py) |
+| `match_exercises` | says which Hardly exercises the names from another app are: a match, or suggestions for the user to confirm |
 | `create_plan` | saves a new plan; it does not start it |
 | `update_plan` | replaces the content of a private plan that is not running |
 | `share_plan` / `unshare_plan` | publishes a plan under your name / takes it back |

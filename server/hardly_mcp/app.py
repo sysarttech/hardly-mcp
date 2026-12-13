@@ -335,6 +335,15 @@ async def log_workout(
     return shape.workout_summary(await call(ctx, "POST", "/api/workouts", doc))
 
 
+@mcp.tool(title="Match exercise names", annotations=READ)
+async def match_exercises(ctx: Context, names: Annotated[list[str], Field(min_length=1, max_length=300, description="Exercise names as another app writes them, e.g. 'Bench Press (Dumbbell)'")]) -> dict:
+    """Which Hardly exercises are these names from another app? For each: exerciseId when the name matches the catalogue
+    (or the user paired it before in the Hardly app), otherwise suggestions to show the user — a suggestion is never a
+    match: the equipment or the movement differs. Use before import_workouts."""
+    res = await call(ctx, "POST", "/api/exercises/match", {"names": names})
+    return {"matches": [{"name": m.get("name"), "exerciseId": m.get("exerciseId"), "how": m.get("how"), "suggestions": m.get("suggestions") or []} for m in res]}
+
+
 @mcp.tool(title="Import workout history", annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False))
 async def import_workouts(
     ctx: Context,
@@ -342,7 +351,7 @@ async def import_workouts(
     workouts: Annotated[list[dict], Field(description="Up to 50 a call: [{key, date: YYYY-MM-DD, name?, notes?, exercises: [{exerciseId, sets: [{weightKg, reps, warmup?: bool}]}]}]. key = the workout's stable id in the source (or date + title): the same key sent again replaces that import, it never doubles it.")],
 ) -> dict:
     """Bring workouts from another app's history into Hardly, from any past day. Needs the "Import history" right.
-    Every exercise must be matched to a catalogue id (search_exercises) first — show the user the matches and what
+    Every exercise must be matched to a catalogue id (match_exercises, then search_exercises) first — show the user the matches and what
     cannot be matched (cardio, unknown exercises: leave those out and say so), and get a yes before importing.
     Imported workouts count in history, records and statistics, not in leagues. Workouts done in Hardly are never changed."""
     try:

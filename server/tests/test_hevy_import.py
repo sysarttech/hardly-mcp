@@ -14,8 +14,11 @@ hevy = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(hevy)
 
 HEAD = '"title","start_time","end_time","description","exercise_title","superset_id","exercise_notes","set_index","set_type","weight_kg","reps","distance_km","duration_seconds","rpe"\n'
-NAMES = {"Squat (Barbell)": "ex-squat", "Pull Up": "ex-pull-up", "Plank": {"id": "ex-plank", "hold": True},
-         "Bent Over Row (Dumbbell)": {"near": "ex-dumbbell-row"}, "Running": {"cardio": True}}
+MATCHES = [{"name": "Squat (Barbell)", "exerciseId": "ex-squat", "how": "exact", "suggestions": []},
+           {"name": "Pull Up", "exerciseId": "ex-pull-up", "how": "exact", "suggestions": []},
+           {"name": "Plank", "exerciseId": "ex-plank", "how": "exact", "suggestions": []},
+           {"name": "Bent Over Row (Dumbbell)", "exerciseId": None, "how": None, "suggestions": ["ex-dumbbell-row"]},
+           {"name": "Running", "exerciseId": None, "how": None, "suggestions": []}]
 
 
 def row(title, start, exercise, i, kind="normal", kg="", reps="", km="", secs="", note=""):
@@ -36,8 +39,13 @@ CSV = HEAD + "".join([
 ])
 
 
+def test_the_names_in_the_file_are_listed_for_matching_most_sets_first():
+    assert hevy.names(hevy.parse(CSV))[0] == {"name": "Squat (Barbell)", "sets": 4}
+    assert {n["name"] for n in hevy.names(hevy.parse(CSV))} == {"Squat (Barbell)", "Pull Up", "Plank", "Running", "Bent Over Row (Dumbbell)", "Zercher Carry"}
+
+
 def test_rows_become_workouts_oldest_first_in_the_shape_the_tool_takes():
-    items, report = hevy.convert(hevy.parse(CSV), NAMES)
+    items, report = hevy.convert(hevy.parse(CSV), MATCHES)
     assert [w["date"] for w in items] == ["2026-10-12", "2026-10-14"]
     mon = items[0]
     assert mon["name"] == "pondelok ☀️" and mon["key"].startswith("hevy-202610121026-") and mon["notes"] == "Squat (Barbell): belt"
@@ -49,33 +57,31 @@ def test_rows_become_workouts_oldest_first_in_the_shape_the_tool_takes():
     shape.import_batch("hevy", items)                                                # and the server-side shaping accepts it
 
 
-def test_the_report_names_everything_left_out():
-    _, r = hevy.convert(hevy.parse(CSV), NAMES)
+def test_the_report_names_everything_left_out_with_hardlys_suggestions():
+    _, r = hevy.convert(hevy.parse(CSV), MATCHES)
     assert r["workouts"] == 2 and r["importedWorkouts"] == 2 and r["sets"] == 9 and r["importedSets"] == 6
-    assert r["unmatched"] == {"Zercher Carry": 1} and r["cardio"] == {"Running": 1}
-    assert r["near"] == {"Bent Over Row (Dumbbell)": {"id": "ex-dumbbell-row", "sets": 1}}
+    assert r["unmatched"] == {"Zercher Carry": {"sets": 1, "suggestions": []}, "Running": {"sets": 1, "suggestions": []},
+                              "Bent Over Row (Dumbbell)": {"sets": 1, "suggestions": ["ex-dumbbell-row"]}}
     assert r["noWeight"] == {"Pull Up": 1}
 
 
-def test_a_near_match_goes_in_only_when_accepted_and_an_extra_map_wins():
-    items, r = hevy.convert(hevy.parse(CSV), NAMES, accept_near=True)
-    assert "ex-dumbbell-row" in [e["exerciseId"] for e in items[0]["exercises"]] and r["near"] == {}
-    items, r = hevy.convert(hevy.parse(CSV), NAMES, extra={"Zercher Carry": "ex-farmers-walk", "Squat (Barbell)": None})
+def test_pairs_the_user_confirmed_win_over_the_answer():
+    items, r = hevy.convert(hevy.parse(CSV), MATCHES, {"Bent Over Row (Dumbbell)": "ex-dumbbell-row", "Zercher Carry": "ex-farmers-walk", "Squat (Barbell)": None})
     ids = [e["exerciseId"] for w in items for e in w["exercises"]]
-    assert "ex-farmers-walk" in ids and "ex-squat" not in ids and r["unmatched"] == {"Squat (Barbell)": 4}
+    assert "ex-farmers-walk" in ids and "ex-dumbbell-row" in ids and "ex-squat" not in ids and r["unmatched"]["Squat (Barbell)"]["sets"] == 4
     assert r["importedWorkouts"] == 1 and r["skippedWorkouts"] == [{"date": "2026-10-14", "name": "streda"}]   # nothing left in it
 
 
 def test_pounds_are_converted_and_keys_do_not_change_between_runs():
     text = HEAD.replace("weight_kg", "weight_lbs") + row("A", MON, "Squat (Barbell)", 0, kg=225, reps=5)
-    a, _ = hevy.convert(hevy.parse(text), NAMES)
-    b, _ = hevy.convert(hevy.parse(text), NAMES)
+    a, _ = hevy.convert(hevy.parse(text), MATCHES)
+    b, _ = hevy.convert(hevy.parse(text), MATCHES)
     assert a[0]["exercises"][0]["sets"][0]["weightKg"] == 102.06 and a[0]["key"] == b[0]["key"]
 
 
 @pytest.mark.parametrize("start", ["12 Oct 2026, 10:26", "2026-10-12 10:26:00", "2026-10-12T10:26:00"])
 def test_other_date_spellings_are_read(start):
-    items, _ = hevy.convert(hevy.parse(HEAD + row("A", start, "Squat (Barbell)", 0, kg=50, reps=5)), NAMES)
+    items, _ = hevy.convert(hevy.parse(HEAD + row("A", start, "Squat (Barbell)", 0, kg=50, reps=5)), MATCHES)
     assert items[0]["date"] == "2026-10-12"
 
 
@@ -86,11 +92,5 @@ def test_a_file_that_is_not_a_hevy_export_or_has_an_unreadable_date_says_so():
         hevy.parse(HEAD + row("A", "12. októbra 2026", "Squat (Barbell)", 0, kg=50, reps=5))
 
 
-def test_the_shipped_name_table_is_well_formed():
-    table = json.loads((HERE / "hevy_names.json").read_text())
-    assert len(table) >= 100
-    for name, to in table.items():
-        if isinstance(to, str):
-            assert shape.ID.fullmatch(to) and to.startswith("ex-"), name
-        else:
-            assert to is None or set(to) <= {"id", "hold", "near", "cardio"} and len({"id", "near", "cardio"} & set(to)) == 1, name
+def test_the_script_ships_no_name_table_of_its_own():
+    assert not (HERE / "hevy_names.json").exists()                                   # names are matched by Hardly, not here

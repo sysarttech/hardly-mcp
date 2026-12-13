@@ -6,6 +6,16 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.6.0 — 2026-12-13
+
+Added:
+- `match_exercises`: give it exercise names as another app writes them and it answers which Hardly exercise each one
+  is — a match, a pairing the user made before in the Hardly app, or suggestions for the user to confirm.
+
+Changed:
+- The Hevy reader no longer carries its own table of names: run it once to list the names, ask `match_exercises`,
+  and run it again with `--matches` (and `--map` for what the user confirmed). `--accept-near` is gone.
+
 ## 0.5.1 — 2026-12-13
 
 Added:
