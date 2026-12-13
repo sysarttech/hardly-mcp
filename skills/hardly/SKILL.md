@@ -5,7 +5,7 @@ description: Work with the user's Hardly (hardly.fit) strength-training account 
 
 # Hardly
 
-Skill version: 0.5.0. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
+Skill version: 0.5.1. `whoami` returns the server's `serverVersion`; when it is newer than this, tell the user once
 that the Hardly plugin has an update (`updatePlugin` in the same answer holds the commands) and carry on. The server
 itself is always current, but an assistant may hold an older list of its tools: Claude Code reads the tool list when
 a session starts and keeps it until the session is restarted. So after an update the user restarts the session; until
@@ -68,6 +68,16 @@ Read the summary back so the user can check it. It appears in their history mark
 
 `import_workouts` writes workouts from **any past day** — for a history exported from another app (a CSV from Hevy,
 Strong…). It needs the right "Import history" (off by default; the user switches it on in Profile → AI assistant access).
+
+**A Hevy export** (Settings → Export data, `workouts.csv`) has a ready reader beside this skill — use it instead of
+parsing by hand: `python3 scripts/hevy_import.py <file.csv> --out hardly-import` (standard library only; it sends
+nothing). It writes `report.json` and `batch-001.json…` — each batch file is the `workouts` argument of one
+`import_workouts` call with `source: "hevy"`. Show the user the report first: what has **no match**, the **near
+matches** (same movement, other implement — imported only if the user agrees: `--accept-near`, or a file for
+`--map` with `{"Hevy name": "ex-id"}` for matches you found with `search_exercises` and the user confirmed), cardio
+(left out) and the exercises imported as bodyweight because Hevy had no weight. Then send the batches in order.
+
+For any other source, by hand:
 
 1. Read the export and group it into workouts. Give each a stable `key` — the source's own id, or date + title.
 2. Match every exercise name to a catalogue id with `search_exercises`. Mind the equipment in the name ("Bench Press

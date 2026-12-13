@@ -6,6 +6,13 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
+## 0.5.1 — 2026-12-13
+
+Added:
+- A reader for Hevy exports ships with the skill (`skills/hardly/scripts/hevy_import.py`, standard library only, sends
+  nothing): it turns `workouts.csv` into batches for `import_workouts` and a report of what is left out and why —
+  exercises with no match, near matches (imported only when the user agrees), cardio, timed sets. Pounds are converted.
+
 ## 0.5.0 — 2026-12-13
 
 Added:
