@@ -1,0 +1,194 @@
+{
+"Ab Wheel": "ex-ab-wheel",
+"Arnold Press (Dumbbell)": "ex-arnold-press",
+"Back Extension (Hyperextension)": "ex-back-extension",
+"Back Extension (Weighted Hyperextension)": "ex-back-extension",
+"Bench Dip": "ex-bench-dip",
+"Bench Press (Barbell)": "ex-bench-press",
+"Bench Press (Dumbbell)": "ex-dumbbell-bench-press",
+"Bench Press - Close Grip (Barbell)": "ex-close-grip-bench-press",
+"Bent Over Row (Barbell)": "ex-barbell-row",
+"Bent Over Row (Dumbbell)": {
+"near": "ex-dumbbell-row"
+},
+"Bicep Curl (Barbell)": "ex-barbell-curl",
+"Bicep Curl (Cable)": "ex-cable-curl",
+"Bicep Curl (Dumbbell)": "ex-dumbbell-curl",
+"Bicep Curl (Machine)": "ex-machine-curl",
+"Bicycle Crunch": "ex-bicycle-crunch",
+"Bicycle Crunch Raised Legs": {
+"near": "ex-bicycle-crunch"
+},
+"Box Jump": "ex-box-jump",
+"Bulgarian Split Squat": "ex-bulgarian-split-squat",
+"Bulgarian Split Squat (Dumbbell)": "ex-bulgarian-split-squat",
+"Burpee": "ex-burpee",
+"Cable Crunch": "ex-cable-crunch",
+"Cable Fly Crossovers": "ex-cable-fly",
+"Cable Twist (Up to down)": "ex-cable-woodchop",
+"Chest Dip": "ex-dip",
+"Chest Fly (Dumbbell)": "ex-dumbbell-fly",
+"Chest Fly (Machine)": "ex-pec-deck",
+"Chest Press (Machine)": "ex-machine-chest-press",
+"Chest Supported Incline Row (Dumbbell)": "ex-chest-supported-row",
+"Chest Supported Reverse Fly (Dumbbell)": {
+"near": "ex-rear-delt-fly"
+},
+"Chin Up": "ex-chin-up",
+"Concentration Curl": "ex-concentration-curl",
+"Crunch": "ex-crunch",
+"Crunch (Machine)": "ex-machine-crunch",
+"Cycling": {
+"cardio": true
+},
+"Dead Bug": "ex-dead-bug",
+"Dead Hang": {
+"id": "ex-dead-hang",
+"hold": true
+},
+"Deadlift (Barbell)": "ex-deadlift",
+"Deadlift (Trap bar)": "ex-trap-bar-deadlift",
+"Decline Bench Press (Barbell)": "ex-decline-bench-press",
+"Decline Push Up": "ex-decline-push-up",
+"Diamond Push Up": "ex-diamond-push-up",
+"Dumbbell Row": "ex-dumbbell-row",
+"EZ Bar Biceps Curl": "ex-ez-bar-curl",
+"Elliptical Trainer": {
+"cardio": true
+},
+"Face Pull": "ex-face-pull",
+"Front Raise (Dumbbell)": "ex-front-raise",
+"Front Squat": "ex-front-squat",
+"Glute Bridge": "ex-glute-bridge",
+"Good Morning (Barbell)": "ex-good-morning",
+"Hack Squat (Machine)": "ex-hack-squat",
+"Hammer Curl (Dumbbell)": "ex-hammer-curl",
+"Hanging Knee Raise": "ex-hanging-knee-raise",
+"Hanging Leg Raise": "ex-hanging-leg-raise",
+"Hiking": {
+"cardio": true
+},
+"Hip Abduction (Machine)": "ex-hip-abduction",
+"Hip Adduction (Machine)": "ex-hip-adduction",
+"Hip Thrust": {
+"near": "ex-hip-thrust"
+},
+"Hip Thrust (Barbell)": "ex-hip-thrust",
+"Incline Bench Press (Barbell)": "ex-incline-bench-press",
+"Incline Bench Press (Dumbbell)": "ex-incline-dumbbell-press",
+"Incline Chest Fly (Dumbbell)": "ex-incline-dumbbell-fly",
+"Incline Chest Press (Machine)": "ex-incline-machine-chest-press",
+"Inverted Row": "ex-inverted-row",
+"Iso-Lateral Row (Machine)": "ex-machine-row",
+"Jump Rope": {
+"cardio": true
+},
+"Kettlebell Goblet Squat": "ex-goblet-squat",
+"Kettlebell Swing": "ex-kettlebell-swing",
+"Knee Raise Parallel Bars": {
+"near": "ex-hanging-knee-raise"
+},
+"Lat Pulldown (Cable)": "ex-lat-pulldown",
+"Lat Pulldown (Machine)": {
+"near": "ex-lat-pulldown"
+},
+"Lateral Raise (Cable)": "ex-cable-lateral-raise",
+"Lateral Raise (Dumbbell)": "ex-lateral-raise",
+"Lateral Raise (Machine)": "ex-machine-lateral-raise",
+"Leg Extension (Machine)": "ex-leg-extension",
+"Leg Press (Machine)": "ex-leg-press",
+"Lunge (Barbell)": "ex-barbell-lunge",
+"Lunge (Dumbbell)": "ex-dumbbell-lunge",
+"Lying Leg Curl (Machine)": "ex-leg-curl",
+"Mountain Climber": "ex-mountain-climber",
+"Nordic Hamstrings Curls": "ex-nordic-curl",
+"Overhead Press (Barbell)": "ex-military-press",
+"Overhead Press (Dumbbell)": "ex-dumbbell-shoulder-press",
+"Plank": {
+"id": "ex-plank",
+"hold": true
+},
+"Preacher Curl (Barbell)": "ex-preacher-curl",
+"Preacher Curl (Dumbbell)": {
+"near": "ex-preacher-curl"
+},
+"Pull Up": "ex-pull-up",
+"Pull Up (Assisted)": "ex-assisted-pull-up",
+"Push Up": "ex-push-up",
+"Push Up - Close Grip": {
+"near": "ex-diamond-push-up"
+},
+"Rear Delt Reverse Fly (Cable)": "ex-cable-rear-delt-fly",
+"Rear Delt Reverse Fly (Dumbbell)": "ex-rear-delt-fly",
+"Rear Delt Reverse Fly (Machine)": "ex-reverse-pec-deck",
+"Reverse Hyperextension": "ex-reverse-hyperextension",
+"Reverse Lunge": "ex-reverse-lunge",
+"Reverse Lunge (Dumbbell)": "ex-reverse-lunge",
+"Romanian Deadlift (Barbell)": "ex-romanian-deadlift",
+"Romanian Deadlift (Dumbbell)": "ex-dumbbell-romanian-deadlift",
+"Rowing Machine": {
+"cardio": true
+},
+"Running": {
+"cardio": true
+},
+"Russian Twist (Bodyweight)": "ex-russian-twist",
+"Russian Twist (Weighted)": "ex-russian-twist",
+"Seated Cable Row - Bar Grip": "ex-seated-cable-row",
+"Seated Cable Row - V Grip (Cable)": "ex-seated-cable-row",
+"Seated Calf Raise": "ex-seated-calf-raise",
+"Seated Incline Curl (Dumbbell)": "ex-incline-dumbbell-curl",
+"Seated Leg Curl (Machine)": "ex-leg-curl",
+"Seated Overhead Press (Barbell)": "ex-seated-barbell-press",
+"Seated Overhead Press (Dumbbell)": "ex-dumbbell-shoulder-press",
+"Seated Row (Machine)": "ex-machine-row",
+"Seated Shoulder Press (Machine)": "ex-machine-shoulder-press",
+"Shoulder Press (Dumbbell)": "ex-dumbbell-shoulder-press",
+"Shoulder Press (Machine Plates)": "ex-machine-shoulder-press",
+"Shrug (Barbell)": "ex-barbell-shrug",
+"Shrug (Dumbbell)": "ex-dumbbell-shrug",
+"Side Plank": {
+"id": "ex-side-plank",
+"hold": true
+},
+"Single Leg Romanian Deadlift (Barbell)": "ex-single-leg-romanian-deadlift",
+"Single Leg Romanian Deadlift (Dumbbell)": "ex-single-leg-romanian-deadlift",
+"Single Leg Standing Calf Raise": {
+"near": "ex-calf-raise"
+},
+"Sit Up": "ex-sit-up",
+"Skiing": {
+"cardio": true
+},
+"Skullcrusher (Barbell)": "ex-skull-crusher",
+"Skullcrusher (Dumbbell)": {
+"near": "ex-skull-crusher"
+},
+"Spinning": {
+"cardio": true
+},
+"Squat (Barbell)": "ex-squat",
+"Squat (Bodyweight)": "ex-bodyweight-squat",
+"Stair Machine": {
+"cardio": true
+},
+"Standing Calf Raise (Barbell)": {
+"near": "ex-standing-calf-raise"
+},
+"Standing Calf Raise (Machine)": "ex-standing-calf-raise",
+"Sumo Deadlift": "ex-sumo-deadlift",
+"Swimming": {
+"cardio": true
+},
+"T Bar Row": "ex-t-bar-row",
+"Treadmill": {
+"cardio": true
+},
+"Triceps Kickback (Dumbbell)": "ex-triceps-kickback",
+"Triceps Pushdown": "ex-triceps-pushdown",
+"Triceps Rope Pushdown": "ex-rope-pushdown",
+"Upright Row (Barbell)": "ex-upright-row",
+"Walking": {
+"cardio": true
+}
+}
