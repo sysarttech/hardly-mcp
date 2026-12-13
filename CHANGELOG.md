@@ -6,12 +6,13 @@ The first number changes when a tool's answer changes shape in a way an assistan
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
 
-## Unreleased (needs the Hardly app version that offers the “Import history” right)
+## 0.5.0 — 2026-12-13
 
 Added:
 - `import_workouts`: bring workouts from another app's history into Hardly, from any past day, up to 50 a call.
   Each workout carries a `key`; sending the same key again replaces that import instead of doubling it. It needs the
-  new right “Import history”, which is off until the user switches it on. Imported workouts count in history, records
+  new right “Import history”, which is off until the user switches it on; it can be granted from the Hardly app
+  version that offers it — until then the tool answers that the right is missing. Imported workouts count in history, records
   and statistics, not in leagues; workouts done in Hardly are never changed.
 
 ## 0.4.1 — 2026-12-08
