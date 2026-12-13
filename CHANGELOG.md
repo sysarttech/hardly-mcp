@@ -1,10 +1,41 @@
 # Changelog
 
 The server, the skill and the Claude Code plugin share one version (`server/hardly_mcp/__init__.py`,
-`.claude-plugin/plugin.json`, `skills/hardly/SKILL.md`). Every release is tagged `v<version>`.
+`.claude-plugin/plugin.json`, `skills/hardly/SKILL.md`, `server.json`). Every release is tagged `v<version>`.
 The first number changes when a tool's answer changes shape in a way an assistant has to know about.
 
 This file says what changes for whoever uses the tools. It does not describe how the Hardly service works inside.
+
+## 0.8.0 — 2026-12-13
+
+A read of the whole repository after the fast additions of 0.5–0.7. Tool answers changed shape in places:
+
+Changed:
+- `search_exercises` returns `category`, and `cardio: true` for cardio exercises.
+- Workout summaries show a cardio exercise as `cardio: {blocks, seconds, distanceKm?}` instead of a set of 0 × 0.
+- `match_exercises`: `suggestions` are `{id, name}` objects, not bare ids. It is a reading tool.
+- `list_clients`: `clients` is the list itself (it was nested one level deeper); `clientLimit` beside it.
+- `assign_plan` answers with a plan summary, like the other writing tools.
+- `log_workout` / `import_workouts` refuse what they used to drop: a field they do not know, a `reserve` out of 0–4 or
+  on a workout that is not by reserve, a distance without a time. Hardly itself now refuses a strength set on a cardio
+  exercise and a cardio block on any other.
+- `import_workouts` is marked as replacing: the same `key` sent again replaces that import and no earlier version is kept.
+- Hevy reader: a workout's key is the one the Hardly app's own import gives it (no `hevy-` prefix), so the same file
+  imported in the app and through an assistant no longer doubles. **Workouts imported with the reader of 0.5.1–0.7.2
+  have the old keys: importing the same file again with this version adds them a second time.**
+
+Added:
+- Plans: `percentOf` on an exercise of a weight plan (the percentage counts from another exercise's max) can be read
+  and sent back; `update_plan` keeps a plan's extra tags and remembers that it is a copy of a catalogue plan.
+- A plan copied from the catalogue or the community is flagged as holding other people's text also after it was edited.
+- Hevy reader: the workout's own note, distances in miles, a `--map` pair onto a cardio exercise, several `--matches`
+  files; the report now lists workouts left out, holds over 200 s, and how many workouts became "by reserve"; a matches
+  file in another shape and a row cut short are refused with a message.
+- Messages for refusals that had none (a client who already has a plan waiting, a lapsed trainer subscription, too
+  many saved sessions…), and when sharing is possible again after the limit.
+
+Fixed in the texts: the import tool and the skill no longer say cardio is left out of an import; the README covers
+cardio, reserve and importing.
 
 ## 0.7.2 — 2026-12-13
 
@@ -25,7 +56,7 @@ Added:
 - Cardio. Hardly's catalogue has cardio exercises (running, walking, treadmill, cycling, rowing machine…). In
   `log_workout` and `import_workouts` such an exercise takes blocks instead of sets: `{durationSeconds, distanceKm?}`.
   `match_exercises` marks them with `cardio: true`, and the Hevy reader imports their rows with time and distance.
-  Cardio counts in no score, volume, record or league, and cannot be put into a plan.
+  Cardio counts in no score, volume, record or league. (Plans: see 0.7.1.)
 
 ## 0.6.0 — 2026-12-13
 

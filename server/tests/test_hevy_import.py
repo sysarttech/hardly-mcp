@@ -48,7 +48,7 @@ def test_rows_become_workouts_oldest_first_in_the_shape_the_tool_takes():
     items, report = hevy.convert(hevy.parse(CSV), MATCHES)
     assert [w["date"] for w in items] == ["2026-10-12", "2026-10-14"]
     mon = items[0]
-    assert mon["name"] == "pondelok ☀️" and mon["key"].startswith("hevy-202610121026-") and mon["notes"] == "Squat (Barbell): belt"
+    assert mon["name"] == "pondelok ☀️" and mon["key"] == "202610121026-" + __import__("hashlib").sha1("pondelok ☀️".encode()).hexdigest()[:8] and mon["notes"] == "Squat (Barbell): belt"
     assert [e["exerciseId"] for e in mon["exercises"]] == ["ex-squat", "ex-pull-up", "ex-plank", "ex-running", "ex-squat"]   # the second squat block stays its own
     assert mon["exercises"][0]["sets"] == [{"weightKg": 20.0, "reps": 8, "warmup": True}, {"weightKg": 62.5, "reps": 5}]
     assert mon["exercises"][1]["sets"] == [{"weightKg": 0.0, "reps": 7}]            # no weight in Hevy = bodyweight
@@ -108,3 +108,42 @@ def test_rpe_in_the_export_makes_an_rir_workout_with_a_reserve_per_set():
     assert body["workouts"][0]["mode"] == "rir" and [s.get("rir") for s in body["workouts"][0]["exercises"][0]["sets"]] == [None, 2, 1, 0, 4, None]
     plain, _ = hevy.convert(hevy.parse(CSV), MATCHES)
     assert "byReserve" not in plain[0] and "mode" not in shape.import_batch("hevy", plain)["workouts"][0]
+
+
+def test_the_key_is_the_one_the_apps_own_import_gives_and_clashes_get_a_counter():
+    text = HEAD + row("Legs", MON, "Squat (Barbell)", 0, kg=100, reps=5) + row("Legs ", MON, "Squat (Barbell)", 0, kg=90, reps=5)
+    keys = [w["key"] for w in hevy.parse(text)]
+    assert keys[1] == keys[0] + "-2" and not keys[0].startswith("hevy-")
+    items, _ = hevy.convert(hevy.parse(text), MATCHES)
+    shape.import_batch("hevy", items)                                                # two workouts, two keys: the batch is accepted
+
+
+def test_a_pair_from_the_user_onto_a_cardio_exercise_keeps_the_time_and_distance():
+    text = HEAD + row("Jog", MON, "Morning Jog", 0, km=5.2, secs=1800)
+    items, r = hevy.convert(hevy.parse(text), [{"name": "Morning Jog", "exerciseId": None, "suggestions": []}], {"Morning Jog": "ex-running"})
+    assert items[0]["exercises"][0] == {"exerciseId": "ex-running", "sets": [{"durationSeconds": 1800, "distanceKm": 5.2}]} and r["skippedSets"] == {}
+
+
+def test_the_workout_note_miles_and_what_became_rir_are_not_lost():
+    head = HEAD.replace('"distance_km"', '"distance_miles"')
+    text = head + '"Run","' + MON + '","' + MON + '","felt great","Running",,"",0,"normal",,,3.1,1800,\n'
+    items, r = hevy.convert(hevy.parse(text), MATCHES)
+    assert items[0]["notes"] == "felt great" and items[0]["exercises"][0]["sets"][0]["distanceKm"] == 4.989 and r["byReserveWorkouts"] == 0
+    long_hold = HEAD + row("Core", MON, "Plank", 0, secs=300)
+    _, r = hevy.convert(hevy.parse(long_hold), MATCHES)
+    assert r["longHolds"] == {"Plank": 1} and r["skippedWorkouts"] == [{"date": "2026-10-12", "name": "Core"}]
+
+
+@pytest.mark.parametrize("data", [{"content": []}, {"result": {"matches": []}}, ["Squat (Barbell)"], [], [{"exerciseId": "ex-squat"}]])
+def test_a_matches_file_in_another_shape_is_refused(data):
+    with pytest.raises(ValueError, match="match_exercises"):
+        hevy.read_matches(data)
+
+
+def test_the_answer_of_match_exercises_is_read_with_or_without_its_envelope():
+    assert hevy.read_matches({"matches": MATCHES}) == MATCHES and hevy.read_matches(MATCHES) == MATCHES
+
+
+def test_a_row_cut_short_is_not_a_traceback():
+    with pytest.raises(hevy.NotHevy, match="cut short"):
+        hevy.parse(HEAD + '"A","' + MON + '"\n')

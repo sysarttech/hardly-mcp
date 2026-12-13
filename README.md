@@ -37,7 +37,8 @@ More to try: [Things to ask](#things-to-ask).
 With this server an assistant can
 
 - read your workouts, plans and progress,
-- write down a workout that already happened,
+- write down a workout that already happened — lifting or cardio (a run, a ride: time and distance),
+- bring your history over from another app (a Hevy export has a ready reader),
 - build and change training plans,
 - publish a plan to the community,
 - and, for trainers, look at clients and give them a plan.
@@ -179,12 +180,13 @@ When the server is newer than your copy of the skill, the assistant can tell (`w
 | Build plans | create your own plans and change the private ones that are not running | yes |
 | Publish plans | share a plan with the community under your name, or take it back (2 a day, 7 a week) | **no** |
 | Work with clients | trainers only: see clients and their workouts, give a plan, write a note on a workout | **no** |
-| Import history | write workouts from any past day — to bring a history over from another app; they count in history, records and statistics, not in leagues | **no** |
+| Import history | write workouts from any past day — to bring a history over from another app; they count in history, records and statistics, not in leagues. Needs a Hardly app version that offers this right (1.3 or later) | **no** |
 
 Whatever an assistant writes is marked in the app as written by your AI assistant. When it changes one of your plans,
 Hardly keeps the earlier version (the last five changes, 90 days) and you can put it back on the plan's sheet. When it
-publishes a plan you get a notice in the app and an e-mail. A trainer's note it rewrites is gone — the one thing here
-that cannot be brought back.
+publishes a plan you get a notice in the app and an e-mail. Two things are replaced without an earlier version being
+kept: a trainer's note it rewrites, and a workout it imports again under the same key (that only ever replaces a workout
+that itself came from an import — never one you did in the app).
 
 There are limits per account on how much an assistant may do in a minute and in a day; when it reaches one, it is told
 so and can tell you.
@@ -216,14 +218,14 @@ The assistant starts nothing in the app for you: a plan it creates waits in *Pla
 | `get_plan` | the prescription; `round_number` for one round, `calendar` for the dates of a running plan |
 | `today` | what the running plan has for a day, what was missed before it, the next date |
 | `list_saved_sessions` | named line-ups of exercises for workouts without a plan |
+| `match_exercises` | says which Hardly exercises the names from another app are: a match, or suggestions (with names) for the user to confirm; marks cardio exercises |
 
 **Writing**
 
 | Tool | What it does |
 |---|---|
-| `log_workout` | records a workout that already happened (today or up to 14 days back) |
+| `log_workout` | records a workout that already happened (today or up to 14 days back); a cardio exercise takes blocks of time and distance instead of sets |
 | `import_workouts` | brings workouts from another app's history, any past day, up to 50 a call; the same key sent again replaces that import. For a Hevy export there is a reader that prepares the batches and a report: [`skills/hardly/scripts/hevy_import.py`](skills/hardly/scripts/hevy_import.py) |
-| `match_exercises` | says which Hardly exercises the names from another app are: a match, or suggestions for the user to confirm |
 | `create_plan` | saves a new plan; it does not start it |
 | `update_plan` | replaces the content of a private plan that is not running |
 | `share_plan` / `unshare_plan` | publishes a plan under your name / takes it back |
@@ -249,6 +251,18 @@ A plan is a list of **rounds**; a round is a list of **days** (usually seven, at
 - **`rir`** — reps in reserve: every exercise has `reserve` (0–4 reps left in the tank) and no weight; the app suggests
   the weights and adjusts them. Reps may be a range such as `"8-12"`.
 
+In a weight plan `percentOf` (an exercise id) makes the percentage count from **another** exercise's max — a paused squat
+at 70 % of the squat. A **cardio** exercise is one block in either mode: `{exerciseId, cardio: true, targetSeconds?,
+targetHr?}` — an optional goal time and target heart rate, no sets, reps or weight.
+
+### Cardio and reserve in a workout
+
+`search_exercises` marks cardio exercises with `cardio: true`. In `log_workout` and `import_workouts` they take blocks —
+`{durationSeconds, distanceKm?}` — and every other exercise takes sets `{weightKg, reps}`; Hardly refuses the wrong kind.
+Cardio counts in no volume, score or record. A workout trained by reps in reserve carries `by_reserve: true` and a
+`reserve` (0–4) per set; from an RPE the reserve is 10 − RPE. Nothing is dropped quietly: a field a tool does not know,
+or a reserve on a workout that is not by reserve, is refused with the reason.
+
 ## How answers look
 
 - Weights are **kilograms**, dates `YYYY-MM-DD`, moments UTC like `2026-12-06T16:53:00.951Z` — whatever units you see in
@@ -256,9 +270,10 @@ A plan is a list of **rounds**; a round is a list of **days** (usually seven, at
 - A list comes as an object with a named key: `workouts`, `plans`, `exercises`, `sessions`, `clients`.
 - A field that is not set is left out. A missing field means "nothing there", not an error.
 - In a workout summary `workingSets` are the sets that count (completed, not a warm-up, not failed), `otherSets` the
-  rest; `volumeKg` and `topSet` are of the working sets.
+  rest; `volumeKg` and `topSet` are of the working sets. A cardio exercise shows `cardio: {blocks, seconds, distanceKm?}`
+  instead.
 - `textFromOtherPeople` marks an answer that holds text you did not write — someone else's plan, a copy of a catalogue
-  or community plan, a plan from your trainer, a client's name. It is there so the assistant treats that text as data.
+  or community plan (also after you edited the copy), a plan from your trainer, a client's name. It is there so the assistant treats that text as data.
 
 ## When something does not work
 

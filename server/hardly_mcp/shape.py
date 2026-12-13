@@ -13,7 +13,8 @@ ID = re.compile(r"[A-Za-z0-9_:-][A-Za-z0-9_.:-]{0,79}")
 
 def written_by_others(plan: dict) -> bool:
     """A plan whose text did not (only) come from the user: someone else's, a copy of a shared or catalogue plan, or one given by a trainer."""
-    return not plan.get("isMine") or bool(plan.get("copiedFrom") or plan.get("sourceTemplateId") or plan.get("trainerId") or plan.get("trainerName"))
+    # `copied` is the API's own mark (it remembers the source even after the user edited the copy)
+    return not plan.get("isMine") or bool(plan.get("copied") or plan.get("copiedFrom") or plan.get("sourceTemplateId") or plan.get("trainerId") or plan.get("trainerName"))
 
 
 def flag_plan(plan: dict) -> dict:
@@ -89,6 +90,14 @@ def workout_summary(w: dict) -> dict:
     exercises = []
     volume = 0.0
     for e in w.get("exercises") or []:
+        blocks = [s for s in e.get("sets") or [] if s.get("cardio")]
+        if blocks:
+            # cardio is not sets: one block with a time and, when known, a distance — it counts in no volume
+            finished = [s for s in blocks if s.get("completed")]
+            km = round(sum(s.get("distance") or 0 for s in finished), 3)
+            exercises.append({"exerciseId": e.get("exerciseId"), "cardio": {"blocks": len(finished), "seconds": round(sum(s.get("duration") or 0 for s in finished)),
+                                                                           **({"distanceKm": km} if km else {})}})
+            continue
         done = working(e.get("sets") or [])
         volume += sum((s.get("weight") or 0) * (s.get("reps") or 0) for s in done)
         top = max(((s.get("weight") or 0, s.get("reps") or 0) for s in done), default=None)
@@ -189,6 +198,9 @@ class BadInput(ValueError):
     pass
 
 
+SET_FIELDS = {"weightKg", "reps", "warmup", "reserve", "durationSeconds", "distanceKm"}
+
+
 def logged_workout(date: str, exercises: list[dict], name: str | None, by_reserve: bool = False) -> dict:
     """A workout that already happened, as the API stores it (logged: true, no times).
     Whether the day is within the allowed window is the API's call: it is the user's local day, and this server's
@@ -214,11 +226,17 @@ def logged_workout(date: str, exercises: list[dict], name: str | None, by_reserv
                     raise BadInput(f"durationSeconds must be 1-86400 — wrong in block {n} of {e['exerciseId']}")
                 if km is not None and (isinstance(km, bool) or not isinstance(km, (int, float)) or not 0 < km <= 1000):
                     raise BadInput(f"distanceKm must be above 0 and at most 1000 (leave it out when unknown) — wrong in block {n} of {e['exerciseId']}")
-                if s.get("reps") is not None or s.get("weightKg") is not None:
-                    raise BadInput(f"a cardio block has durationSeconds (and distanceKm), not weightKg or reps — block {n} of {e['exerciseId']}")
+                extra = sorted(set(s) - {"durationSeconds", "distanceKm"})
+                if extra:
+                    raise BadInput(f"a cardio block has durationSeconds (and distanceKm) and nothing else — remove {extra} in block {n} of {e['exerciseId']}")
                 rows.append({"setNumber": n, "type": "working", "cardio": True, "weight": 0.0, "reps": 0, "duration": float(round(secs)),
                              **({"distance": round(float(km), 3)} if km is not None else {}), "completed": True})
                 continue
+            unknown = sorted(set(s) - SET_FIELDS)
+            if unknown:
+                raise BadInput(f"unknown field(s) {unknown} in set {n} of {e['exerciseId']}; a set takes {sorted(SET_FIELDS)}")
+            if s.get("distanceKm") is not None:
+                raise BadInput(f"distanceKm belongs to a cardio block, which needs durationSeconds — block {n} of {e['exerciseId']}")
             reps, kg, warm = s.get("reps"), s.get("weightKg"), bool(s.get("warmup"))
             # a weight that was not given is not zero: zero means "bodyweight only" and has to be said
             if isinstance(kg, bool) or not isinstance(kg, (int, float)) or kg < 0 or kg > 1000:
@@ -226,10 +244,15 @@ def logged_workout(date: str, exercises: list[dict], name: str | None, by_reserv
             if isinstance(reps, bool) or not isinstance(reps, int) or reps < 1 or reps > 200:
                 raise BadInput(f"every set needs reps (1-200) — missing or wrong in set {n} of {e['exerciseId']}")
             rir = s.get("reserve")
+            # nothing is dropped quietly: a reserve needs the workout to be by reserve, and has to be 0-4
+            if rir is not None and (isinstance(rir, bool) or not isinstance(rir, int) or not 0 <= rir <= 4):
+                raise BadInput(f"reserve is a whole number 0-4 (4 = four or more) — wrong in set {n} of {e['exerciseId']}")
+            if rir is not None and not by_reserve and not warm:
+                raise BadInput(f"set {n} of {e['exerciseId']} has a reserve, but the workout is not marked as trained by reserve (by_reserve / byReserve: true)")
             row = {"setNumber": n, "type": "warmup" if warm else "working", "weight": float(kg), "reps": reps, "targetWeight": float(kg), "targetReps": reps, "completed": True}
             if warm:
                 row["warmup"] = True
-            elif by_reserve and isinstance(rir, int) and 0 <= rir <= 4:
+            elif by_reserve and rir is not None:
                 row["rir"] = rir
             rows.append(row)
         out.append({"exerciseId": e["exerciseId"], "order": order, "sets": rows})
@@ -266,7 +289,7 @@ def import_batch(source: str, workouts: list[dict]) -> dict:
     return {"source": source, "workouts": out}
 
 
-EXERCISE_FIELDS = {"exerciseId", "sets", "reps", "restSeconds", "notes", "tempoSeconds", "warmups", "percentOf1rm", "weightKg", "reserve"}
+EXERCISE_FIELDS = {"exerciseId", "sets", "reps", "restSeconds", "notes", "tempoSeconds", "warmups", "percentOf1rm", "percentOf", "weightKg", "reserve"}
 GOALS = ("strength", "hypertrophy", "conditioning")
 LEVELS = ("beginner", "intermediate", "advanced")
 
@@ -358,6 +381,8 @@ def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, lev
                     if warm:
                         x["warmups"] = [{"percent": w["percent"], "reps": w["reps"]} for w in warm]
                 pct, kg, rir = e.get("percentOf1rm"), e.get("weightKg"), e.get("reserve")
+                if e.get("percentOf") is not None and (pct is None or mode == "rir"):
+                    raise BadInput(f"percentOf goes only with percentOf1rm in a weight plan — wrong for {where}")
                 if rir is not None and (isinstance(rir, bool) or not isinstance(rir, int) or not 0 <= rir <= 4):
                     raise BadInput(f"reserve (reps left in the tank) is a whole number 0-4 — wrong for {where}")
                 if mode == "rir":
@@ -371,6 +396,12 @@ def plan_document(name: str, rounds: list[list[dict]], mode: str, goal: str, lev
                         if not is_finite(pct) or not 20 <= pct <= 110:
                             raise BadInput(f"percentOf1rm is 20-110 — wrong for {where}")
                         x.update(weightMode="percent", targetPercent=float(pct))
+                        # percent of ANOTHER exercise's max (a variant counted from the competition lift)
+                        of = e.get("percentOf")
+                        if of is not None:
+                            if not isinstance(of, str) or not ID.fullmatch(of) or of == e["exerciseId"]:
+                                raise BadInput(f"percentOf is the id of another exercise whose max the percentage counts from — wrong for {where}")
+                            x["percentOf"] = of
                     elif kg is not None:
                         if not is_finite(kg) or not 0 <= kg <= 1000:
                             raise BadInput(f"weightKg is 0-1000 (0 = bodyweight) — wrong for {where}")

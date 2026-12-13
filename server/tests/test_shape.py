@@ -249,3 +249,35 @@ def test_a_plan_takes_a_cardio_block_with_a_goal_time_and_heart_rate():
 def test_a_cardio_block_in_a_plan_takes_only_its_own_fields(bad):
     with pytest.raises(BadInput):
         plan_document("P", [[{"name": "A", "exercises": [{"exerciseId": "ex-running", **bad}]}]], "weight", "strength", "beginner", None)
+
+
+def test_a_set_with_a_field_that_would_be_dropped_is_refused():
+    ok = {"exerciseId": "ex-squat", "sets": [{"weightKg": 100, "reps": 5, "reserve": 2}]}
+    assert logged_workout("2026-12-13", [ok], None, True)["exercises"][0]["sets"][0]["rir"] == 2
+    for sets in ([{"weightKg": 100, "reps": 5, "reserve": 2}],            # a reserve, but the workout is not by reserve
+                 [{"weightKg": 100, "reps": 5, "rpe": 8}],                # a field the tool does not know
+                 [{"distanceKm": 3}]):                                    # a distance without a time
+        with pytest.raises(BadInput):
+            logged_workout("2026-12-13", [{"exerciseId": "ex-squat", "sets": sets}], None, False)
+    with pytest.raises(BadInput):
+        logged_workout("2026-12-13", [{"exerciseId": "ex-squat", "sets": [{"weightKg": 100, "reps": 5, "reserve": 7}]}], None, True)
+
+
+def test_a_summary_shows_a_cardio_block_as_time_and_distance_not_as_a_set():
+    w = {"id": "w", "date": "2026-12-13", "exercises": [
+        {"exerciseId": "ex-running", "sets": [{"cardio": True, "weight": 0, "reps": 0, "duration": 752, "distance": 2.4, "completed": True}]},
+        {"exerciseId": "ex-squat", "sets": [{"type": "working", "weight": 100, "reps": 5, "completed": True}]}]}
+    s = workout_summary(w)
+    assert s["exercises"][0] == {"exerciseId": "ex-running", "cardio": {"blocks": 1, "seconds": 752, "distanceKm": 2.4}}
+    assert s["exercises"][1]["workingSets"] == 1 and s["volumeKg"] == 500.0
+
+
+def test_percent_of_another_exercise_survives_a_plan_round_trip_and_the_copied_mark_flags_a_plan():
+    day = {"name": "A", "exercises": [{"exerciseId": "ex-pause-squat", "sets": 3, "reps": "3", "percentOf1rm": 70, "percentOf": "ex-squat"}]}
+    x = plan_document("P", [[day]], "weight", "strength", "advanced", None)["weeks"][0]["days"][0]["exercises"][0]
+    assert x["percentOf"] == "ex-squat" and x["targetPercent"] == 70.0
+    for bad in ({"percentOf": "ex-squat", "weightKg": 50}, {"percentOf": "ex-pause-squat", "percentOf1rm": 70}):
+        with pytest.raises(BadInput):
+            plan_document("P", [[{"name": "A", "exercises": [{"exerciseId": "ex-pause-squat", "sets": 3, "reps": "3", **bad}]}]], "weight", "strength", "advanced", None)
+    assert "textFromOtherPeople" in flag_plan({"id": "p", "isMine": True, "copied": True})
+    assert "textFromOtherPeople" not in flag_plan({"id": "p", "isMine": True, "copied": False})

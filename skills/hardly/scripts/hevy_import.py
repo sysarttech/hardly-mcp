@@ -12,6 +12,7 @@ oldest first. Nothing is sent anywhere by this script.
 Only what Hardly matched by name (or the user paired before) goes in. For the rest the answer carries suggestions:
 show them to the user, and put what they confirm into --map: {"Hevy name": "ex-id"} (null = leave this exercise out).
 Timed sets go in for cardio exercises (time and distance) and for holds (plank, dead hang ...: seconds = reps).
+A workout's key is the same one the Hardly app's own import gives it, so the two can be mixed without doubling.
 Only the standard library is used."""
 from __future__ import annotations
 
@@ -50,6 +51,18 @@ def _num(text: str | None) -> float | None:
         return None
 
 
+MILE = 1.609344
+
+
+def _km(r: dict) -> float | None:
+    """The row's distance in km; an account set to miles exports miles (column name not verified on a real export)."""
+    km = _num(r.get("distance_km"))
+    if km is not None:
+        return km
+    mi = _num(r.get("distance_miles") if r.get("distance_miles") not in (None, "") else r.get("distance_mi"))
+    return None if mi is None else round(mi * MILE, 3)
+
+
 def parse(text: str) -> list[dict]:
     """Rows -> workouts as Hevy has them: [{title, start, exercises: [{name, note, sets: [{type, kg, reps, seconds}]}]}].
     A workout is title + start time; an exercise block ends when the name changes or set_index starts again."""
@@ -61,10 +74,13 @@ def parse(text: str) -> list[dict]:
     pounds = "weight_kg" not in fields
     workouts: dict[tuple, dict] = {}
     for r in rows:
+        if r.get("title") is None or r.get("start_time") is None or r.get("exercise_title") is None:
+            raise NotHevy("a row of the file is cut short (fewer columns than the header) — export the file again")
         key = (r["title"], r["start_time"])
         w = workouts.get(key)
         if w is None:
-            w = workouts[key] = {"title": r["title"].strip(), "start": _when(r["start_time"]), "exercises": []}
+            w = workouts[key] = {"title": (r["title"] or "").strip(), "start": _when(r["start_time"]), "exercises": [],
+                                 "note": (r.get("description") or "").strip()}
         index = _num(r.get("set_index"))
         last = w["exercises"][-1] if w["exercises"] else None
         if last is None or last["name"] != r["exercise_title"] or (index is not None and index <= last["index"]):
@@ -73,11 +89,25 @@ def parse(text: str) -> list[dict]:
         last["index"] = index if index is not None else last["index"] + 1
         kg = _num(r.get("weight_lbs") if pounds else r.get("weight_kg"))
         last["sets"].append({"type": (r.get("set_type") or "normal").strip().lower(), "kg": None if kg is None else round(kg * LB, 2) if pounds else kg,
-                             "reps": _num(r.get("reps")), "seconds": _num(r.get("duration_seconds")), "km": _num(r.get("distance_km")), "rpe": _num(r.get("rpe"))})
-    return sorted(workouts.values(), key=lambda w: w["start"])
+                             "reps": _num(r.get("reps")), "seconds": _num(r.get("duration_seconds")), "km": _km(r), "rpe": _num(r.get("rpe"))})
+    out = sorted(workouts.values(), key=lambda w: w["start"])
+    # The workout's stable key: the minute it started + a short hash of its title; a second workout with the same
+    # key in the file gets -2, -3 ... It is given here, to every workout of the file, so it does not depend on which
+    # exercises were matched. The Hardly app's own import ("Import workouts" in the profile) uses the same formula, so
+    # the same file imported there and through an assistant lands on the same workouts instead of doubling them.
+    seen: dict[str, int] = {}
+    for w in out:
+        base = f"{w['start']:%Y%m%d%H%M}-{hashlib.sha1(w['title'].encode()).hexdigest()[:8]}"
+        seen[base] = seen.get(base, 0) + 1
+        w["key"] = base if seen[base] == 1 else f"{base}-{seen[base]}"
+    return out
 
 
 HOLDS = {"ex-plank", "ex-side-plank", "ex-dead-hang", "ex-hollow-hold"}     # timed sets of these go in as seconds = reps
+# Hardly's cardio exercises: their rows are blocks with a time and a distance. A match from match_exercises says so
+# itself (cardio: true); this list is for a pair the user gave with --map.
+CARDIO = {"ex-running", "ex-walking", "ex-treadmill", "ex-cycling", "ex-stationary-bike", "ex-rowing-machine", "ex-elliptical",
+          "ex-stair-climber", "ex-jump-rope", "ex-swimming"}
 
 
 def names(workouts: list[dict]) -> list[dict]:
@@ -95,10 +125,10 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
     Nothing is guessed: a name without an exercise is counted and left out, with Hardly's suggestions beside it."""
     extra = extra or {}
     found = {m["name"]: m for m in matches}
-    extra_cardio = {m["exerciseId"] for m in matches if m.get("cardio") and m.get("exerciseId")}     # a --map pair onto a cardio exercise
+    extra_cardio = CARDIO | {m["exerciseId"] for m in matches if m.get("cardio") and m.get("exerciseId")}
     ids = {name: (extra[name] if name in extra else (found.get(name) or {}).get("exerciseId")) for name in {e["name"] for w in workouts for e in w["exercises"]}}
     report = {"workouts": len(workouts), "importedWorkouts": 0, "sets": 0, "importedSets": 0, "skippedWorkouts": [],
-              "unmatched": {}, "noWeight": {}, "skippedSets": {}}
+              "unmatched": {}, "noWeight": {}, "skippedSets": {}, "byReserveWorkouts": 0, "distanceDropped": {}, "longHolds": {}}
     bump = lambda box, name, n=1: box.__setitem__(name, box.get(name, 0) + n)  # noqa: E731
     items = []
     for w in workouts:
@@ -116,7 +146,10 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
                 # cardio: every row with a time is one block (seconds, and kilometres when Hevy has them)
                 for s in e["sets"]:
                     if s["seconds"] and 0 < s["seconds"] <= 86400:
-                        sets.append({"durationSeconds": int(round(s["seconds"])), **({"distanceKm": round(s["km"], 3)} if s.get("km") and 0 < s["km"] <= 1000 else {})})
+                        far = s.get("km") is not None and not 0 < s["km"] <= 1000
+                        if far and s["km"]:
+                            bump(report["distanceDropped"], e["name"])       # the block goes in, its distance does not
+                        sets.append({"durationSeconds": int(round(s["seconds"])), **({"distanceKm": round(s["km"], 3)} if s.get("km") and not far else {})})
                     else:
                         bump(report["skippedSets"], e["name"])
                 if sets:
@@ -126,6 +159,9 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
             for s in e["sets"]:
                 reps = s["reps"] if s["reps"] else (s["seconds"] if hold else None)
                 kg = s["kg"]
+                if hold and reps and reps > 200:
+                    bump(report["longHolds"], e["name"])              # a hold over 200 s does not fit (seconds are logged as reps, 200 at most)
+                    continue
                 if not reps or not 1 <= reps <= 200 or (kg is not None and not 0 <= kg <= 1000):
                     bump(report["skippedSets"], e["name"])           # a timed set of a non-hold, no reps, a value out of range
                     continue
@@ -144,18 +180,31 @@ def convert(workouts: list[dict], matches: list[dict], extra: dict | None = None
         if not out:
             report["skippedWorkouts"].append({"date": day, "name": w["title"]})
             continue
-        key = f"hevy-{w['start']:%Y%m%d%H%M}-{hashlib.sha1(w['title'].encode()).hexdigest()[:8]}"
-        items.append({"key": key, "date": day, **({"name": w["title"][:80]} if w["title"] else {}),
+        if w.get("note"):
+            notes.insert(0, w["note"])                                # the workout's own note first, then the exercises'
+        if by_reserve:
+            report["byReserveWorkouts"] += 1
+        items.append({"key": w["key"], "date": day, **({"name": w["title"][:80]} if w["title"] else {}),
                       **({"notes": "\n".join(notes)[:1000]} if notes else {}), **({"byReserve": True} if by_reserve else {}), "exercises": out})
         report["importedWorkouts"] += 1
     return items, report
+
+
+def read_matches(data) -> list[dict]:
+    """The answer of match_exercises as a list of {name, exerciseId, suggestions}. Anything else is refused by name —
+    a file in another shape would otherwise read as "nothing matched"."""
+    if isinstance(data, dict) and isinstance(data.get("matches"), list):
+        data = data["matches"]
+    if not isinstance(data, list) or not data or not all(isinstance(m, dict) and isinstance(m.get("name"), str) and "exerciseId" in m for m in data):
+        raise ValueError('this is not the answer of match_exercises — expected {"matches": [{"name": ..., "exerciseId": ..., "suggestions": [...]}]}')
+    return data
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Hevy export -> batches for Hardly's import_workouts")
     ap.add_argument("csv")
     ap.add_argument("--out", default="hardly-import")
-    ap.add_argument("--matches", help="the answer of the Hardly tool match_exercises, saved as JSON")
+    ap.add_argument("--matches", nargs="+", help="the answer(s) of the Hardly tool match_exercises, saved as JSON")
     ap.add_argument("--map", help='JSON file {"Hevy name": "ex-id" | null} with pairs confirmed by the user')
     a = ap.parse_args(argv)
     try:
@@ -165,15 +214,22 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
+    if a.map and not a.matches:
+        print("error: --map goes with --matches (the answer of match_exercises); run the first step, ask Hardly, then run again with both", file=sys.stderr)
+        return 2
     if not a.matches:
         listed = names(workouts)
         (out / "names.json").write_text(json.dumps([n["name"] for n in listed], ensure_ascii=False, indent=1), encoding="utf-8")
         print(f"{len(workouts)} workouts, {len(listed)} different exercises. Names written to {out}/names.json.")
-        print("Next: call the Hardly tool match_exercises with those names, save its answer to a file and run again with --matches <file>.")
+        print("Next: call the Hardly tool match_exercises with those names (at most 300 a call — split a longer list), save each answer to a file and run again with --matches <file> [<file> ...].")
         return 0
-    matches = json.loads(Path(a.matches).read_text(encoding="utf-8"))
-    if isinstance(matches, dict):
-        matches = matches.get("matches") or []
+    matches = []
+    for f in a.matches:
+        try:
+            matches += read_matches(json.loads(Path(f).read_text(encoding="utf-8")))
+        except (ValueError, OSError) as e:
+            print(f"error: {f}: {e}", file=sys.stderr)
+            return 2
     extra = json.loads(Path(a.map).read_text(encoding="utf-8")) if a.map else {}
     items, report = convert(workouts, matches, extra)
     for old in out.glob("batch-*.json"):
@@ -188,8 +244,17 @@ def main(argv: list[str] | None = None) -> int:
     if report["unmatched"]:
         print("\nNo exercise (left out; ask the user, then --map):")
         for name, v in sorted(report["unmatched"].items(), key=lambda kv: -kv[1]["sets"]):
-            print(f"  {name}: {v['sets']} sets" + (f" - suggestions: {', '.join(v['suggestions'])}" if v["suggestions"] else ""))
-    for title, key in (("No weight in Hevy -> imported as bodyweight, 0 kg", "noWeight"), ("Sets left out (timed, no reps, out of range)", "skippedSets")):
+            shown = [f"{x.get('name') or x.get('id')} ({x.get('id')})" if isinstance(x, dict) else str(x) for x in v["suggestions"]]
+            print(f"  {name}: {v['sets']} sets" + (f" - suggestions: {', '.join(shown)}" if shown else ""))
+    if report["skippedWorkouts"]:
+        print(f"\nWorkouts with nothing to import (left out): {len(report['skippedWorkouts'])}")
+        for w in report["skippedWorkouts"][:20]:
+            print(f"  {w['date']} {w['name']}")
+    if report["byReserveWorkouts"]:
+        print(f"\nWorkouts with RPE in Hevy -> imported as trained by reserve (reserve = 10 - RPE): {report['byReserveWorkouts']}")
+    for title, key in (("No weight in Hevy -> imported as bodyweight, 0 kg", "noWeight"), ("Sets left out (timed, no reps, out of range)", "skippedSets"),
+                       ("Holds longer than 200 s (left out: seconds are logged as reps, 200 at most)", "longHolds"),
+                       ("Cardio blocks imported without their distance (over 1000 km)", "distanceDropped")):
         if report[key]:
             print(f"\n{title}:")
             for name, v in sorted(report[key].items(), key=lambda kv: -kv[1]):
